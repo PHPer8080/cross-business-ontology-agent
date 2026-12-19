@@ -56,3 +56,6 @@ application_default_credentials.json
 .pre-commit-config.yaml
 CLAUDE.md
 AGENTS.md
+
+# 設計メモ（公開しない）
+docs/
