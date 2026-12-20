@@ -5,8 +5,6 @@ tone_instructions: "指摘は簡潔に。結論を先に書き、根拠となる
 reviews:
   in_progress_fortune: false
 
-  # 規約の正本 (AGENTS.md / CLAUDE.md) は .gitignore 対象で CodeRabbit から読めないため、レビューに要る規約をここに書く。
-  # AGENTS.md の規約を変えたらここも同期する
   path_instructions:
     - path: "**/*.py"
       instructions: |
