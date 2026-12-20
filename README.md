@@ -1,5 +1,7 @@
 # EC データ分析エージェント
 
+[![License: MIT + NO CLAUDE](https://img.shields.io/badge/License-MIT%20%2B%20NO%20CLAUDE-blue.svg)](LICENSE)
+
 自然言語で EC サイトのデータを分析する AI エージェント。
 Google ADK + Gemini によるマルチエージェント構成で、Conversational Analytics Data Agent 経由で BigQuery にアクセスし、売上・顧客・商品・商戦などの問いに応答する。
 
