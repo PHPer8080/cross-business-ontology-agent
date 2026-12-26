@@ -123,8 +123,11 @@ def shared_purchases(config: Generation, population: Population, histories: dict
     rng = config.random("ec-shared-orders")
     moving = population.moving
     households = {row["household_id"]: row["household_sk"] for row in moving["dim_household"]}
+    # 転居は両世帯の引越し取引が終わった後。購入日の抽選には取引時の所属を使う。
     resident = {
-        row["household_member_id"]: households[row["household_id"]] for row in moving["bridge_household_member"]
+        row["household_member_id"]: households[row["household_id"]]
+        for row in moving["bridge_household_member"]
+        if row["valid_from"] <= midnight(config.start)
     }
     signed = {}
     worked = {}

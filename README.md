@@ -36,6 +36,8 @@ uv run --locked python -m bigquery.generation.quality
 uv run --locked python -m bigquery.generate --regression
 ```
 
+同じ固定例を BigQuery で検算する SQL は `uv run --locked python -m bigquery.generation.fixture_sql` で表示できます。このコマンドは SQL を実行しません。
+
 ### 2. 認証とプロジェクトの指定
 
 ハブ、引越し、家電 EC にそれぞれ異なるプロジェクトを指定します。以下の値を実際の ID に置き換えてください。

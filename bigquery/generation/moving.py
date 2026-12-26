@@ -328,3 +328,57 @@ def generate_moving(config: Generation, population: Population):
         fact_contract=contracts,
         fact_assignment=assignments,
     )
+    transfer_residents(config, moving)
+
+
+def transfer_residents(config: Generation, moving: dict):
+    rng = config.random("resident-transfers")
+    homes = {r["household_sk"]: r["household_id"] for r in moving["dim_household"]}
+    people = {r["member_sk"]: r for r in moving["dim_member"]}
+    users = set()
+    last = {}
+    completed = {}
+    for row in moving["fact_quote"]:
+        home = homes[row["household_sk"]]
+        last[home] = max(last.get(home, config.start), row["quote_date"])
+    for row in moving["fact_contract"]:
+        home = homes[row["contract_household_sk"]]
+        users.add(people[row["user_member_sk"]]["household_member_id"])
+        day = row["cancelled_date"] or row["work_date"]
+        last[home] = max(last[home], day)
+        if row["contract_status"] == "completed":
+            completed[home] = max(completed.get(home, config.start), day)
+    adults = {r["household_member_id"] for r in people.values() if config.start.year - r["birth_year"] >= 19}
+    rows = moving["bridge_household_member"]
+    adults.difference_update(users)
+    candidates = [
+        r
+        for r in rows
+        if r["relationship_code"] in ("03", "09")
+        and r["household_member_id"] in adults
+        and r["household_id"] in completed
+    ]
+    rng.shuffle(candidates)
+    # 双方の最後の引越し取引後に同居を開始する。作業時点の世帯人数とプランは変えない。
+    destinations = list(completed)
+    rng.shuffle(destinations)
+    used = set()
+    remaining = round(config.households * config.transfer_rate)
+    for row in candidates:
+        if not remaining:
+            break
+        source = row["household_id"]
+        if source in used:
+            continue
+        day = last[source] + timedelta(days=rng.randint(7, 45))
+        if day > config.end:
+            continue
+        home = next((h for h in destinations if h != source and h not in used and last[h] < day), None)
+        if not home:
+            continue
+        row["valid_to"] = midnight(day)
+        rows.append(dict(row, household_id=home, valid_from=midnight(day), valid_to=None, relationship_code="09"))
+        used.update((source, home))
+        remaining -= 1
+    if remaining:
+        raise ValueError("転出入を設定できる世帯が不足しています")

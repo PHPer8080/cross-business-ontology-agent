@@ -33,6 +33,7 @@ class Generation:
     corporate_rate: float = 0.25
     postponement_rate: float = 0.10
     repeat_move_rate: float = 0.03
+    transfer_rate: float = 0.02
     guest_rate: float = 0.10
     split_shipment_rate: float = 0.05
     return_exchange_rate: float = 0.05

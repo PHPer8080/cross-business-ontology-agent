@@ -12,6 +12,14 @@ def check_moving(tables):
     memberships = defaultdict(list)
     for row in tables["bridge_household_member"]:
         memberships[row["household_member_id"]].append(row)
+    for key, history in memberships.items():
+        history.sort(key=lambda r: r["valid_from"])
+        for index, row in enumerate(history):
+            end = row["valid_to"]
+            if end is not None and row["valid_from"] >= end:
+                raise ValueError(f"所属期間不正 {key}")
+            if index and history[index - 1]["valid_to"] != row["valid_from"]:
+                raise ValueError(f"転出入に重複または空白あり {key}")
     assigned = set()
     shifts = set()
     contracts = {r["contract_id"]: r for r in tables["fact_contract"]}
