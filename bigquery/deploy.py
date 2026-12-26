@@ -7,8 +7,7 @@ from pathlib import Path
 from string import Template
 
 DEFINITIONS_DIR = Path(__file__).parent / "definitions"
-PROJECT_ENV = {"ec": "EC_PROJECT_ID", "moving": "MOVING_PROJECT_ID"}
-PROJECT_VARIABLES = (*PROJECT_ENV.values(), "GOOGLE_CLOUD_PROJECT")
+PROJECT_ENV = {"ec": "EC_PROJECT_ID", "moving": "MOVING_PROJECT_ID", "hub": "GOOGLE_CLOUD_PROJECT"}
 
 
 def main() -> None:
@@ -19,7 +18,7 @@ def main() -> None:
     project = os.environ.get(variable, "")
     if not re.fullmatch(r"[a-z][a-z0-9-]{4,28}[a-z0-9]", project):
         sys.exit(f"{variable} に対象プロジェクト ID を指定してください")
-    if any(os.environ.get(key) == project for key in PROJECT_VARIABLES if key != variable):
+    if any(os.environ.get(key) == project for key in PROJECT_ENV.values() if key != variable):
         sys.exit(f"{variable} のプロジェクト ID が他の配置先と重複しています")
     definitions = sorted((DEFINITIONS_DIR / args.target).glob("*.sql"))
     if not definitions:

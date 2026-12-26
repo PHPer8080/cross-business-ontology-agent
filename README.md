@@ -49,16 +49,17 @@ export MOVING_PROJECT_ID="引越しのプロジェクトID"
 export EC_PROJECT_ID="家電ECのプロジェクトID"
 ```
 
-事業別の BigQuery データセットを一覧表示して接続先を確認します。
+各プロジェクトの BigQuery データセットを一覧表示して接続先を確認します。
 
 ```bash
 bq --project_id="$MOVING_PROJECT_ID" ls
 bq --project_id="$EC_PROJECT_ID" ls
+bq --project_id="$GOOGLE_CLOUD_PROJECT" ls
 ```
 
 ### 3. BigQuery マートの作成
 
-[引越し](bigquery/definitions/moving/kurashi_works_moving.sql) は `kurashi_works_moving` に 10 表、[家電 EC](bigquery/definitions/ec/kurashi_works_ec.sql) は `kurashi_works_ec` に 9 表を作成します。どちらも `us-central1` に空のテーブルを作成します。配備先はこの 2 事業に限定し、ハブと同じプロジェクト ID を指定すると停止します。
+[引越し](bigquery/definitions/moving/kurashi_works_moving.sql) は `kurashi_works_moving` に 10 表、[家電 EC](bigquery/definitions/ec/kurashi_works_ec.sql) は `kurashi_works_ec` に 9 表を作成します。[ハブ](bigquery/definitions/hub/member_platform.sql) は `member_platform` に共通会員と紐付け履歴の 2 表を作成します。いずれも `us-central1` に空のテーブルを作成し、配置先の指定が重複すると停止します。
 
 設計ではテーブルとパーティションを無期限で保持します。[BigQuery サンドボックス](https://cloud.google.com/bigquery/docs/sandbox) では 60 日で失効するため、過去の月を含むデータの投入前に必ず両事業の有効期限を確認してください。
 
@@ -67,6 +68,7 @@ Make と認証済みの `bq` を使います。接続先が正しく、対象デ
 ```bash
 make deploy-bigquery TARGET=moving
 make deploy-bigquery TARGET=ec
+make deploy-bigquery TARGET=hub
 ```
 
 作成後は `bq show --format=prettyjson` で各データセットとテーブルの設定を確認してください。DDL は新規作成専用です。途中で失敗した場合は、再実行前に作成済みのリソースを確認してください。

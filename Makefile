@@ -27,7 +27,7 @@ web:  ## ADK Dev UI をローカル起動
 	$(UV) sync
 	$(ADK) web src
 
-deploy-bigquery:  ## 指定先の BigQuery データセットとテーブルを新規作成 (TARGET=ec または moving)
+deploy-bigquery:  ## 指定先の BigQuery データセットとテーブルを新規作成 (TARGET=ec、moving、hub)
 	$(PYTHON) bigquery/deploy.py --target "$$TARGET"
 
 deploy-data-agent:  ## Conversational Analytics Data Agent をデプロイ (要 ADC)

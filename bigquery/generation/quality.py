@@ -66,8 +66,7 @@ def main():
         check_tables(target, tables)
     check_moving(population.moving)
     check_ec(population.ec)
-    for name, rows in population.member_platform.items():
-        check_keys(name, rows)
+    check_tables("hub", population.member_platform)
     check_keys("poc_truth", population.poc_truth)
     check_members(config, population)
     for target, tables in (
