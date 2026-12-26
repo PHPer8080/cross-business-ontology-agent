@@ -105,6 +105,20 @@ def add_link_history(config: Generation, paired, unlinked_accounts, first_seen, 
         withdrawals -= 1
 
 
+def resolve_link_accounts(links: list[dict], merges: list[dict]):
+    # 紐付け成立後の統合は集計時に辿る。過去のリンクは書き換えない。
+    by_source = {row["merged_from_id"]: row for row in merges}
+    for link in links:
+        if link["business"] != "appliance":
+            continue
+        seen = set()
+        while (edge := by_source.get(link["local_id"])) and edge["merged_at"] <= link["linked_at"]:
+            if link["local_id"] in seen:
+                raise ValueError("アカウント統合が循環しています")
+            seen.add(link["local_id"])
+            link["local_id"] = edge["merged_to_id"]
+
+
 def shared_purchases(config: Generation, population: Population, histories: dict):
     rng = config.random("ec-shared-orders")
     moving = population.moving

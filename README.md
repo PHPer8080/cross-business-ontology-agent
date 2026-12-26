@@ -24,6 +24,12 @@ uv sync --locked --python 3.12
 uv run --locked python -m bigquery.generate
 ```
 
+生成した全件の整合性を検査し、表ごとの件数とハッシュ値を確認できます。
+
+```bash
+uv run --locked python -m bigquery.generation.quality
+```
+
 集計ロジックの検証には別の固定データを使い、世帯の転出入、アカウント統合、成約時刻、返品・分納などを検算します。こちらもローカルだけで実行できます。
 
 ```bash

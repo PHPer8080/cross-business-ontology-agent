@@ -5,7 +5,7 @@ from itertools import pairwise
 from random import Random
 
 from .common import TOKYO, Generation, Population, calendar_rows, midnight
-from .cross_business import shared_purchases
+from .cross_business import resolve_link_accounts, shared_purchases
 
 # カテゴリ、税抜の基準価格、通常期の購入頻度の重み。
 PRODUCT_GROUPS = (
@@ -275,6 +275,7 @@ def ec_returns(config: Generation, ec: dict, candidates: list[list[dict]], count
 def generate_ec(config: Generation, population: Population):
     products, coupons = ec_catalog(config)
     histories, merges = account_history(population)
+    resolve_link_accounts(population.member_platform["member_links"], merges)
     events = ec_schedule(config, population, histories)
     ec = dict(
         dim_date=list(calendar_rows(config.ec_history_start, config.end)),
