@@ -22,9 +22,12 @@ class Generation:
     history_orders: int = 18_000
     orders: int = 25_000
     shared_people: int = 2_000
+    shared_non_head_rate: float = 0.55
     namesake_rate: float = 0.03
     duplicate_account_rate: float = 0.03
     linked_rate: float = 0.40
+    correction_rate: float = 0.01
+    withdrawal_rate: float = 0.03
     phone_change_rate: float = 0.10
     cancellation_rate: float = 0.08
     corporate_rate: float = 0.25

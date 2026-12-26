@@ -100,7 +100,13 @@ def create_people(config: Generation):
             if age >= 19:
                 adults.append(person_id)
 
-    shared = config.random("shared").sample(adults, config.shared_people)
+    # 契約利用者は代表者が多いため、購入者が本人に偏らないよう続柄別に抽選する。
+    selection = config.random("shared")
+    heads = {person for person, _, code in residents if code == "01"}
+    non_heads = round(config.shared_people * config.shared_non_head_rate)
+    shared = selection.sample([key for key in adults if key not in heads], non_heads)
+    shared.extend(selection.sample([key for key in adults if key in heads], config.shared_people - non_heads))
+    selection.shuffle(shared)
     duplicate_count = round(config.accounts * config.duplicate_account_rate)
     if not 0 < len(shared) <= config.accounts - duplicate_count:
         raise ValueError("両事業の共通人数と EC の実人数を確認してください。")

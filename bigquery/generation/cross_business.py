@@ -13,6 +13,8 @@ def build_platform(
     rng = config.random("links")
     bilateral = set(rng.sample(shared, round(config.linked_rate * len(shared))))
     members, links = [], []
+    paired = []
+    unlinked_accounts = []
     times = config.random("membership-times")
     cutoff = midnight(config.end + timedelta(days=1))
     order = sorted(moving_ids.keys() | ec_ids.keys())
@@ -25,16 +27,19 @@ def build_platform(
             candidates.append(("appliance", rng.choice(ec_ids[key])))
         if key not in bilateral:
             if rng.random() < 0.20:
+                if key not in moving_ids and len(ec_ids[key]) == 1:
+                    unlinked_accounts.append(ec_ids[key][0])
                 continue
             candidates = [rng.choice(candidates)]
         member_id = f"U{len(members) + 1:06d}"
         first = min(first_seen[local_id] for _, local_id in candidates)
         joined = first + timedelta(seconds=times.randrange(int((cutoff - first).total_seconds())))
         members.append(dict(member_id=member_id, joined_at=joined, withdrawn_at=None))
+        member_links = []
         for business, local_id in candidates:
             start = max(joined, first_seen[local_id])
             linked = start + timedelta(seconds=times.randrange(int((cutoff - start).total_seconds())))
-            links.append(
+            member_links.append(
                 dict(
                     member_id=member_id,
                     business=business,
@@ -44,7 +49,60 @@ def build_platform(
                     unlink_reason=None,
                 )
             )
+        if key in bilateral:
+            paired.append((members[-1], member_links))
+        links.extend(member_links)
+    add_link_history(config, paired, unlinked_accounts, first_seen, links)
     return dict(members=members, member_links=links)
+
+
+def add_link_history(config: Generation, paired, unlinked_accounts, first_seen, links):
+    rng = config.random("link-history")
+    cutoff = midnight(config.end + timedelta(days=1))
+    corrections = round(len(paired) * config.correction_rate)
+    withdrawals = round(len(paired) * config.withdrawal_rate)
+    rng.shuffle(paired)
+    rng.shuffle(unlinked_accounts)
+    second = timedelta(seconds=1)
+    candidates = iter(paired)
+    while corrections:
+        member, rows = next(candidates, (None, None))
+        if member is None:
+            raise ValueError("誤紐付けを訂正できる会員が不足しています")
+        correct = next(row for row in rows if row["business"] == "appliance")
+        end = correct["linked_at"]
+        if member["joined_at"] + 2 * second >= end:
+            continue
+        # 統合による別経路もない、EC 専用の未紐付けアカウントを使う。
+        wrong = next((key for key in unlinked_accounts if first_seen[key] + 2 * second < end), None)
+        if wrong is None:
+            continue
+        unlinked_accounts.remove(wrong)
+        start = max(member["joined_at"], first_seen[wrong])
+        first, last = sorted(rng.sample(range(1, int((end - start).total_seconds())), 2))
+        links.append(
+            dict(
+                correct,
+                local_id=wrong,
+                linked_at=start + timedelta(seconds=first),
+                unlinked_at=start + timedelta(seconds=last),
+                unlink_reason="misdetected",
+            )
+        )
+        corrections -= 1
+
+    while withdrawals:
+        member, rows = next(candidates, (None, None))
+        if member is None:
+            raise ValueError("退会できる会員が不足しています")
+        start = max(row["linked_at"] for row in rows)
+        if start + second >= cutoff:
+            continue
+        at = start + timedelta(seconds=rng.randrange(1, int((cutoff - start).total_seconds())))
+        member["withdrawn_at"] = at
+        for row in rows:
+            row.update(unlinked_at=at, unlink_reason="withdrawn")
+        withdrawals -= 1
 
 
 def shared_purchases(config: Generation, population: Population, histories: dict):

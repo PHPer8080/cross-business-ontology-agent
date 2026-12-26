@@ -18,7 +18,7 @@ Python 3.12、uv、Google Cloud CLI（`bq` を含む）を用意し、リポジ�
 uv sync --locked --python 3.12
 ```
 
-認証前にローカルで、引越しの 10 表（見積・契約・作業割当など）、家電 EC の 9 表（注文・出荷・返品など）、共通会員の初期データを生成できます。[生成コマンド](bigquery/generate.py)は生成条件と件数だけを表示します。各処理の実装は [bigquery/generation/](bigquery/generation/) にあります。ファイル保存や BigQuery への書き込みは行いません。
+認証前にローカルで、引越しの 10 表（見積・契約・作業割当など）、家電 EC の 9 表（注文・出荷・返品など）、共通会員の紐付け・訂正・退会履歴を生成できます。[生成コマンド](bigquery/generate.py)は生成条件と件数だけを表示します。各処理の実装は [bigquery/generation/](bigquery/generation/) にあります。ファイル保存や BigQuery への書き込みは行いません。
 
 ```bash
 uv run --locked python -m bigquery.generate
