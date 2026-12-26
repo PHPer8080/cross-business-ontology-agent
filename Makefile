@@ -1,4 +1,4 @@
-.PHONY: help web eval deploy-data-agent deploy-model-armor deploy-analytics-dataset
+.PHONY: help web eval deploy-data-agent deploy-model-armor deploy-analytics-dataset deploy-bigquery
 
 UV     ?= uv
 ADK    ?= $(UV) run adk
@@ -26,6 +26,9 @@ help:  ## 利用可能なターゲットを表示
 web:  ## ADK Dev UI をローカル起動
 	$(UV) sync
 	$(ADK) web src
+
+deploy-bigquery:  ## 指定先の BigQuery データセットとテーブルを新規作成 (TARGET=ec または moving)
+	$(PYTHON) bigquery/deploy.py --target "$$TARGET"
 
 deploy-data-agent:  ## Conversational Analytics Data Agent をデプロイ (要 ADC)
 	$(UV) sync
