@@ -1,0 +1,369 @@
+@prefix : <https://example.invalid/kurashi_works_moving#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+<https://example.invalid/kurashi_works_moving> a owl:Ontology ;
+    rdfs:comment "引越し事業の見積・成約・作業割当に関する用語集。"@ja .
+
+:dim_date a owl:Class ;
+    owl:hasKey ( :calendar_date ) ;
+    rdfs:comment "日本時間の暦日ごとに1行。各業務日を同じ暦で集計する。"@ja .
+
+:calendar_date a owl:DatatypeProperty ;
+    rdfs:domain :dim_date ;
+    rdfs:range xsd:date ;
+    rdfs:comment "暦日。日本時間の業務日を表す。"@ja .
+
+:year a owl:DatatypeProperty ;
+    rdfs:domain :dim_date ;
+    rdfs:range xsd:integer ;
+    rdfs:comment "暦年（西暦）。"@ja .
+
+:month a owl:DatatypeProperty ;
+    rdfs:domain :dim_date ;
+    rdfs:range xsd:integer ;
+    rdfs:comment "月（1〜12）。"@ja .
+
+:month_start_date a owl:DatatypeProperty ;
+    rdfs:domain :dim_date ;
+    rdfs:range xsd:date ;
+    rdfs:comment "暦日が属する月の初日。"@ja .
+
+:day_of_week a owl:DatatypeProperty ;
+    rdfs:domain :dim_date ;
+    rdfs:range xsd:integer ;
+    rdfs:comment "曜日番号（月曜1〜日曜7）。"@ja .
+
+:dim_household a owl:Class ;
+    owl:hasKey ( :household_sk ) ;
+    rdfs:comment "世帯IDと版ごとに1行。世帯数は世帯IDで重複を除く。"@ja .
+
+:household_sk a owl:DatatypeProperty ;
+    rdfs:domain :dim_household ;
+    rdfs:range xsd:integer ;
+    rdfs:comment "世帯の版を識別する代理キー。"@ja .
+
+:household_id a owl:DatatypeProperty ;
+    rdfs:domain :dim_household ;
+    rdfs:range xsd:string ;
+    rdfs:comment "世帯ID。再引越しでも同じ値を使う。"@ja .
+
+:registered_date a owl:DatatypeProperty ;
+    rdfs:domain :dim_household ;
+    rdfs:range xsd:date ;
+    rdfs:comment "世帯の登録日。"@ja .
+
+:registered_prefecture a owl:DatatypeProperty ;
+    rdfs:domain :dim_household ;
+    rdfs:range xsd:string ;
+    rdfs:comment "登録時の都道府県。引越し先の集計にはfact_contract.destination_prefectureを使う。"@ja .
+
+:valid_from a owl:DatatypeProperty ;
+    rdfs:domain :dim_household ;
+    rdfs:range xsd:dateTime ;
+    rdfs:comment "版の有効開始日時。この時点を含む。"@ja .
+
+:valid_to a owl:DatatypeProperty ;
+    rdfs:domain :dim_household ;
+    rdfs:range xsd:dateTime ;
+    rdfs:comment "版の有効終了日時。この時点を含まない。NULLは有効期限なし。"@ja .
+
+:dim_member a owl:Class ;
+    owl:hasKey ( :member_sk ) ;
+    rdfs:comment "世帯員IDごとに1行。所属世帯はbridge_household_memberの所属期間で判定する。"@ja .
+
+:member_sk a owl:DatatypeProperty ;
+    rdfs:domain :dim_member ;
+    rdfs:range xsd:integer ;
+    rdfs:comment "世帯員を識別する代理キー。"@ja .
+
+:household_member_id a owl:DatatypeProperty ;
+    rdfs:domain :dim_member ;
+    rdfs:range xsd:string ;
+    rdfs:comment "世帯員ID。転居後も同じ値を使う。"@ja .
+
+:birth_year a owl:DatatypeProperty ;
+    rdfs:domain :dim_member ;
+    rdfs:range xsd:integer ;
+    rdfs:comment "世帯員の出生年（西暦）。"@ja .
+
+:dim_plan a owl:Class ;
+    owl:hasKey ( :plan_sk ) ;
+    rdfs:comment "プランコードごとに1行。最終見積と成約でプランが異なる場合がある。"@ja .
+
+:plan_sk a owl:DatatypeProperty ;
+    rdfs:domain :dim_plan ;
+    rdfs:range xsd:integer ;
+    rdfs:comment "プランを識別する代理キー。"@ja .
+
+:plan_code a owl:DatatypeProperty ;
+    rdfs:domain :dim_plan ;
+    rdfs:range xsd:string ;
+    rdfs:comment "プランコード。Sは単身、Fは家族。"@ja .
+
+:plan_name a owl:DatatypeProperty ;
+    rdfs:domain :dim_plan ;
+    rdfs:range xsd:string ;
+    rdfs:comment "プラン名。"@ja .
+
+:dim_branch a owl:Class ;
+    owl:hasKey ( :branch_sk ) ;
+    rdfs:comment "支店コードと版ごとに1行。作業実績は担当支店に集計する。"@ja .
+
+:branch_sk a owl:DatatypeProperty ;
+    rdfs:domain :dim_branch ;
+    rdfs:range xsd:integer ;
+    rdfs:comment "支店の版を識別する代理キー。"@ja .
+
+:branch_code a owl:DatatypeProperty ;
+    rdfs:domain :dim_branch ;
+    rdfs:range xsd:string ;
+    rdfs:comment "支店コード。版をまたいで支店を識別する。"@ja .
+
+:branch_name a owl:DatatypeProperty ;
+    rdfs:domain :dim_branch ;
+    rdfs:range xsd:string ;
+    rdfs:comment "支店名。"@ja .
+
+:successor_branch_code a owl:DatatypeProperty ;
+    rdfs:domain :dim_branch ;
+    rdfs:range xsd:string ;
+    rdfs:comment "統合先の支店コード。dim_branch.branch_codeに対応し、NULLは統合先なし。"@ja .
+
+:branch_valid_from a owl:DatatypeProperty ;
+    rdfs:domain :dim_branch ;
+    rdfs:range xsd:dateTime ;
+    rdfs:comment "版の有効開始日時。この時点を含む。"@ja .
+
+:branch_valid_to a owl:DatatypeProperty ;
+    rdfs:domain :dim_branch ;
+    rdfs:range xsd:dateTime ;
+    rdfs:comment "版の有効終了日時。この時点を含まない。NULLは有効期限なし。"@ja .
+
+:dim_worker a owl:Class ;
+    owl:hasKey ( :worker_sk ) ;
+    rdfs:comment "作業員IDと版ごとに1行。作業員数は作業日の所属区分を確認して作業員IDで数える。"@ja .
+
+:worker_sk a owl:DatatypeProperty ;
+    rdfs:domain :dim_worker ;
+    rdfs:range xsd:integer ;
+    rdfs:comment "作業員の版を識別する代理キー。"@ja .
+
+:worker_id a owl:DatatypeProperty ;
+    rdfs:domain :dim_worker ;
+    rdfs:range xsd:string ;
+    rdfs:comment "作業員ID。版をまたいで作業員を識別する。"@ja .
+
+:home_branch_code a owl:DatatypeProperty ;
+    rdfs:domain :dim_worker ;
+    rdfs:range xsd:string ;
+    rdfs:comment "所属支店の支店コード。dim_branch.branch_codeに対応する。"@ja .
+
+:affiliation a owl:DatatypeProperty ;
+    rdfs:domain :dim_worker ;
+    rdfs:range xsd:string ;
+    rdfs:comment "所属区分。internalは自社、partnerは協力会社。"@ja .
+
+:worker_valid_from a owl:DatatypeProperty ;
+    rdfs:domain :dim_worker ;
+    rdfs:range xsd:dateTime ;
+    rdfs:comment "版の有効開始日時。この時点を含む。"@ja .
+
+:worker_valid_to a owl:DatatypeProperty ;
+    rdfs:domain :dim_worker ;
+    rdfs:range xsd:dateTime ;
+    rdfs:comment "版の有効終了日時。この時点を含まない。NULLは有効期限なし。"@ja .
+
+:fact_quote a owl:Class ;
+    owl:hasKey ( :quote_id ) ;
+    rdfs:comment "見積番号ごとに最終版を1行保持する。未成約も含め、成約率は最終見積の見積日とプランで集計する。"@ja .
+
+:quote_id a owl:DatatypeProperty ;
+    rdfs:domain :fact_quote ;
+    rdfs:range xsd:string ;
+    rdfs:comment "見積番号。再見積でも同じ値を使う。"@ja .
+
+:quote_date a owl:DatatypeProperty ;
+    rdfs:domain :fact_quote ;
+    rdfs:range xsd:date ;
+    rdfs:comment "最終見積の見積日。dim_date.calendar_dateに対応する。"@ja .
+
+:quote_household_sk a owl:DatatypeProperty ;
+    rdfs:domain :fact_quote ;
+    rdfs:range xsd:integer ;
+    rdfs:comment "見積日時点の世帯。dim_household.household_skに対応する。"@ja .
+
+:quote_plan_sk a owl:DatatypeProperty ;
+    rdfs:domain :fact_quote ;
+    rdfs:range xsd:integer ;
+    rdfs:comment "最終見積のプラン。dim_plan.plan_skに対応する。"@ja .
+
+:revision_no a owl:DatatypeProperty ;
+    rdfs:domain :fact_quote ;
+    rdfs:range xsd:integer ;
+    rdfs:comment "最終見積の版番号。"@ja .
+
+:quote_amount_incl_tax a owl:DatatypeProperty ;
+    rdfs:domain :fact_quote ;
+    rdfs:range xsd:decimal ;
+    rdfs:comment "最終見積の税込見積金額（円）。"@ja .
+
+:fact_contract a owl:Class ;
+    owl:hasKey ( :contract_id ) ;
+    rdfs:comment "契約番号ごとに1行。成約後のキャンセルを含む。売上は作業完了分の税込基本料金と税込オプション料金を作業日に計上する。"@ja .
+
+:contract_id a owl:DatatypeProperty ;
+    rdfs:domain :fact_contract ;
+    rdfs:range xsd:string ;
+    rdfs:comment "契約番号。作業件数は作業完了の契約番号で数える。"@ja .
+
+:contract_quote_id a owl:DatatypeProperty ;
+    rdfs:domain :fact_contract ;
+    rdfs:range xsd:string ;
+    rdfs:comment "見積番号。fact_quote.quote_idに対応し、1見積につき最大1契約。"@ja .
+
+:contract_date a owl:DatatypeProperty ;
+    rdfs:domain :fact_contract ;
+    rdfs:range xsd:date ;
+    rdfs:comment "成約日。成約日時の日本時間の日付。dim_date.calendar_dateに対応する。"@ja .
+
+:work_date a owl:DatatypeProperty ;
+    rdfs:domain :fact_contract ;
+    rdfs:range xsd:date ;
+    rdfs:comment "作業日。作業完了時は実績日、それ以外は最終予定日。dim_date.calendar_dateに対応する。"@ja .
+
+:contract_household_sk a owl:DatatypeProperty ;
+    rdfs:domain :fact_contract ;
+    rdfs:range xsd:integer ;
+    rdfs:comment "成約日時点の世帯。dim_household.household_skに対応する。"@ja .
+
+:work_household_sk a owl:DatatypeProperty ;
+    rdfs:domain :fact_contract ;
+    rdfs:range xsd:integer ;
+    rdfs:comment "作業日時点の世帯。dim_household.household_skに対応する。"@ja .
+
+:user_member_sk a owl:DatatypeProperty ;
+    rdfs:domain :fact_contract ;
+    rdfs:range xsd:integer ;
+    rdfs:comment "利用者の世帯員。個人契約では契約者、法人契約では転勤する社員。dim_member.member_skに対応する。"@ja .
+
+:contract_plan_sk a owl:DatatypeProperty ;
+    rdfs:domain :fact_contract ;
+    rdfs:range xsd:integer ;
+    rdfs:comment "成約プラン。dim_plan.plan_skに対応する。"@ja .
+
+:service_branch_sk a owl:DatatypeProperty ;
+    rdfs:domain :fact_contract ;
+    rdfs:range xsd:integer ;
+    rdfs:comment "作業日時点の担当支店。dim_branch.branch_skに対応する。"@ja .
+
+:contracted_at a owl:DatatypeProperty ;
+    rdfs:domain :fact_contract ;
+    rdfs:range xsd:dateTime ;
+    rdfs:comment "成約日時。成約の前後関係を時刻まで判定する。"@ja .
+
+:contract_type a owl:DatatypeProperty ;
+    rdfs:domain :fact_contract ;
+    rdfs:range xsd:string ;
+    rdfs:comment "契約区分。individualは個人契約、corporateは法人契約。"@ja .
+
+:contract_status a owl:DatatypeProperty ;
+    rdfs:domain :fact_contract ;
+    rdfs:range xsd:string ;
+    rdfs:comment "契約状態。contractedは成約済みで作業未完了、completedは作業完了、cancelledはキャンセル。"@ja .
+
+:original_work_date a owl:DatatypeProperty ;
+    rdfs:domain :fact_contract ;
+    rdfs:range xsd:date ;
+    rdfs:comment "当初の作業予定日。延期前の日付を保持する。dim_date.calendar_dateに対応する。"@ja .
+
+:cancelled_date a owl:DatatypeProperty ;
+    rdfs:domain :fact_contract ;
+    rdfs:range xsd:date ;
+    rdfs:comment "キャンセル日。dim_date.calendar_dateに対応し、キャンセル以外はNULL。"@ja .
+
+:destination_prefecture a owl:DatatypeProperty ;
+    rdfs:domain :fact_contract ;
+    rdfs:range xsd:string ;
+    rdfs:comment "引越し先の都道府県。"@ja .
+
+:base_fee_incl_tax a owl:DatatypeProperty ;
+    rdfs:domain :fact_contract ;
+    rdfs:range xsd:decimal ;
+    rdfs:comment "税込基本料金（円）。オプション料金を含まない。"@ja .
+
+:option_fee_incl_tax a owl:DatatypeProperty ;
+    rdfs:domain :fact_contract ;
+    rdfs:range xsd:decimal ;
+    rdfs:comment "税込オプション料金（円）。付帯なし、または無償付帯のみの場合は0円。"@ja .
+
+:tax_amount a owl:DatatypeProperty ;
+    rdfs:domain :fact_contract ;
+    rdfs:range xsd:decimal ;
+    rdfs:comment "税込基本料金と税込オプション料金に含まれる消費税額の合計（円）。"@ja .
+
+:has_option a owl:DatatypeProperty ;
+    rdfs:domain :fact_contract ;
+    rdfs:range xsd:boolean ;
+    rdfs:comment "オプション付帯の有無。無償付帯もTRUE。"@ja .
+
+:bridge_household_member a owl:ObjectProperty ;
+    rdfs:domain :dim_household ;
+    rdfs:range :dim_member ;
+    rdfs:comment "世帯ID・世帯員ID・所属開始日時ごとに1行。同時に所属できる世帯は1つ。転出入の判定には所属期間を使う。"@ja .
+
+:fact_assignment a owl:ObjectProperty ;
+    rdfs:domain :fact_contract ;
+    rdfs:range :dim_worker ;
+    rdfs:comment "作業完了した契約と作業員の組ごとに1行。協力会社のみの作業を含む。複数人での作業は契約番号の重複を除いて数える。"@ja .
+
+:quote_to_quote_date a owl:ObjectProperty ;
+    rdfs:domain :fact_quote ;
+    rdfs:range :dim_date ;
+    rdfs:comment "最終見積の見積日。dim_date.calendar_dateに対応する。"@ja .
+
+:quote_to_household a owl:ObjectProperty ;
+    rdfs:domain :fact_quote ;
+    rdfs:range :dim_household ;
+    rdfs:comment "見積日時点の世帯。dim_household.household_skに対応する。"@ja .
+
+:quote_to_plan a owl:ObjectProperty ;
+    rdfs:domain :fact_quote ;
+    rdfs:range :dim_plan ;
+    rdfs:comment "最終見積のプラン。dim_plan.plan_skに対応する。"@ja .
+
+:contract_to_quote a owl:ObjectProperty ;
+    rdfs:domain :fact_contract ;
+    rdfs:range :fact_quote ;
+    rdfs:comment "見積番号。fact_quote.quote_idに対応し、1見積につき最大1契約。"@ja .
+
+:contract_to_work_date a owl:ObjectProperty ;
+    rdfs:domain :fact_contract ;
+    rdfs:range :dim_date ;
+    rdfs:comment "作業日。作業完了時は実績日、それ以外は最終予定日。dim_date.calendar_dateに対応する。"@ja .
+
+:contract_to_contract_household a owl:ObjectProperty ;
+    rdfs:domain :fact_contract ;
+    rdfs:range :dim_household ;
+    rdfs:comment "成約日時点の世帯。dim_household.household_skに対応する。"@ja .
+
+:contract_to_work_household a owl:ObjectProperty ;
+    rdfs:domain :fact_contract ;
+    rdfs:range :dim_household ;
+    rdfs:comment "作業日時点の世帯。dim_household.household_skに対応する。"@ja .
+
+:contract_to_user_member a owl:ObjectProperty ;
+    rdfs:domain :fact_contract ;
+    rdfs:range :dim_member ;
+    rdfs:comment "利用者の世帯員。個人契約では契約者、法人契約では転勤する社員。dim_member.member_skに対応する。"@ja .
+
+:contract_to_plan a owl:ObjectProperty ;
+    rdfs:domain :fact_contract ;
+    rdfs:range :dim_plan ;
+    rdfs:comment "成約プラン。dim_plan.plan_skに対応する。"@ja .
+
+:contract_to_service_branch a owl:ObjectProperty ;
+    rdfs:domain :fact_contract ;
+    rdfs:range :dim_branch ;
+    rdfs:comment "作業日時点の担当支店。dim_branch.branch_skに対応する。"@ja .

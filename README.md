@@ -103,4 +103,34 @@ make check-knowledge-catalog TARGET=moving
 make deploy-knowledge-catalog TARGET=moving
 ```
 
-配備時にも同じ検査を行い、用語集、カテゴリ、用語、Entry Link の順に不足分を作成します。表・列から正式用語へは `definition`、同義語と正式用語の間には `synonym` を使います。既存定義との不一致や取得失敗時には停止し、上書き・削除はしません。途中まで作成された場合は、反映を待って検査を再実行してください。Context Set は対象外です。
+配備時にも同じ検査を行い、用語集、カテゴリ、用語、Entry Link の順に不足分を作成します。表・列から正式用語へは `definition`、同義語と正式用語の間には `synonym` を使います。既存定義との不一致や取得失敗時には停止し、上書き・削除はしません。リンク種別がプロジェクト番号で返る場合は、システム種別の API でリソース名または UID の一致を確認します。途中まで作成された場合は、反映を待って検査を再実行してください。Context Set は対象外です。
+
+### 5. 事業別の BigQuery Graph
+
+[引越し](bigquery/definitions/moving/graph/) と [家電 EC](bigquery/definitions/ec/graph/) の Graph は、各データセットの `graph/` で管理します。OWL（`.ttl`）に概念と関係、`.binding.yaml` に物理表との対応、`.measures.sql` にノード別の集計式を記述します。
+
+Python 3.12、PyYAML、`bigquery-agent-analytics[owl]==0.7.0` の `gm` を使います。リポジトリのルートで次を実行すると、OWL の変換、ontology と binding の検証、DDL のコンパイルを行い、保存済みの `.ontology.yaml` と `.ddl.sql` に差分があれば停止します。
+
+```bash
+uv run --no-project --python 3.12 --with 'bigquery-agent-analytics[owl]==0.7.0' --with pyyaml python -m bigquery.compile_graph --target moving --check
+uv run --no-project --python 3.12 --with 'bigquery-agent-analytics[owl]==0.7.0' --with pyyaml python -m bigquery.compile_graph --target ec --check
+```
+
+生成物を更新するときは `--check` を外します。インストール済みの CLI を指定する場合は環境変数 `GM` に実行ファイルのパスを設定できます。変換処理は辺の属性と複合キーを補い、世帯所属とアカウント統合を業務 ID に接続してから集計式を組み込みます。業務 ID の一意性は今回の属性履歴が 1 版であることに依存します。
+
+引越しでは `GRAPH_EXPAND` の対象となる辺の数を抑えるため、見積日・作業日だけを日付表への辺にしています。成約日・当初の作業予定日・キャンセル日は契約ノードの属性です。曜日などが必要な場合は対象の日付で `dim_date.calendar_date` に結合し、キャンセル日が NULL の契約も残す場合は LEFT JOIN を使います。
+
+生成した SQL の `${PROJECT_ID}` は実行時に対象のプロジェクト ID に置換します。実行前に参照先と業務 ID の一意性を確認してください。上記のコマンドと `make deploy-bigquery` は Graph を作成しません。
+
+### 6. 事業別 Context Set
+
+Knowledge Catalog 向けの業務規則を OKF v0.3 で管理します。各事業の `bundle/` に入口、索引、集計規則とそれらの関係を置きます。
+
+| TARGET | Context Set ID | 本文 |
+|---|---|---|
+| moving | `kurashi-works-moving-spoke` | [引越しの集計規則](knowledge_catalog/definitions/moving/context_set/bundle/documents/business-rules.md) |
+| ec | `kurashi-works-ec-spoke` | [家電ECの集計規則](knowledge_catalog/definitions/ec/context_set/bundle/documents/business-rules.md) |
+
+`python -m pytest knowledge_catalog/test_context_set.py` でページ構成、親子関係、内部リンク、出典と列参照を検査します。クラウドへの接続は不要です。
+
+同期には公式の `@google-cloud/kcmd` を使います。対象事業のプロジェクトと `us-central1` を照合し、事業ごとにリポジトリ外の空の作業場所を用意します。既存の Context Set がある場合は先に取得して差分を確認します。対象の `bundle/` を使って公開内容をプレビューし、公開後は別の作業場所に再取得して各ページの本文とリンクを照合します。実際のプロジェクト ID を含む設定ファイル、同期状態、実行ログはリポジトリに置きません。

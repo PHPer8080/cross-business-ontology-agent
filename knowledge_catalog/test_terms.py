@@ -145,3 +145,51 @@ def test_resource_project():
     row = {"name": "projects/example/locations/us-central1", "parent": "projects/other/locations/us-central1"}
     normalize_resource(row, "example", "123")
     assert row == {"name": "projects/123/locations/us-central1", "parent": "projects/other/locations/us-central1"}
+
+
+@pytest.mark.parametrize("kind", ["definition", "synonym"])
+@pytest.mark.parametrize("by_uid", [False, True])
+def test_numbered_system_type(plan, kind, by_uid):
+    from knowledge_catalog.links import TYPE_ROOT
+
+    plan.apply(plan.inspect())
+    official = TYPE_ROOT + kind
+    numbered = f"projects/456/locations/global/entryLinkTypes/{kind}"
+    for link in plan.api.rows["entryLinks"]:
+        if link["entryLinkType"] == official:
+            link["entryLinkType"] = numbered
+    plan.api.request = Mock(
+        side_effect=[{"name": official, "uid": "same"}, {"name": numbered, "uid": "same"}]
+        if by_uid
+        else [{"name": numbered}]
+    )
+    assert not any(plan.inspect())
+    assert plan.api.request.call_count == (2 if by_uid else 1)
+    assert all(link["entryLinkType"].startswith(TYPE_ROOT) for link in plan.links.values())
+
+
+@pytest.mark.parametrize("uid", [None, "", "different"])
+def test_reject_unverified_type(plan, uid):
+    from knowledge_catalog.links import TYPE_ROOT
+
+    plan.apply(plan.inspect())
+    numbered = "projects/456/locations/global/entryLinkTypes/definition"
+    plan.api.rows["entryLinks"][0]["entryLinkType"] = numbered
+    plan.api.request = Mock(
+        side_effect=[
+            {"name": TYPE_ROOT + "definition", "uid": "expected" if uid else uid},
+            {"name": numbered, "uid": uid},
+        ]
+    )
+    with pytest.raises(SystemExit, match="システム種別"):
+        plan.inspect()
+
+
+def test_reject_second_project_for_same_kind(plan):
+    plan.apply(plan.inspect())
+    rows = plan.api.rows["entryLinks"]
+    for row, number in zip(rows[:2], ["456", "789"], strict=True):
+        row["entryLinkType"] = f"projects/{number}/locations/global/entryLinkTypes/definition"
+    plan.api.request = Mock(return_value={"name": rows[0]["entryLinkType"]})
+    with pytest.raises(SystemExit, match="システム種別"):
+        plan.inspect()

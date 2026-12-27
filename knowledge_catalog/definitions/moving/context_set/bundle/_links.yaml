@@ -1,0 +1,5 @@
+links:
+  - type: related
+    entries: [agents, documents]
+  - type: related
+    entries: [documents, documents/business-rules]
