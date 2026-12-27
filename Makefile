@@ -1,4 +1,5 @@
 .PHONY: help web eval deploy-data-agent deploy-model-armor deploy-analytics-dataset deploy-bigquery
+.PHONY: check-knowledge-catalog deploy-knowledge-catalog
 
 UV     ?= uv
 ADK    ?= $(UV) run adk
@@ -29,6 +30,12 @@ web:  ## ADK Dev UI をローカル起動
 
 deploy-bigquery:  ## 指定先の BigQuery データセットとテーブルを新規作成 (TARGET=ec、moving、hub)
 	$(PYTHON) bigquery/deploy.py --target "$$TARGET"
+
+check-knowledge-catalog:  ## 用語集の配備先と定義を参照専用で検査 (TARGET=ec、moving、hub)
+	$(PYTHON) -m knowledge_catalog.deploy --target "$$TARGET"
+
+deploy-knowledge-catalog:  ## 検査後に用語集・カテゴリ・用語・リンクの不足分を作成 (TARGET=ec、moving、hub)
+	$(PYTHON) -m knowledge_catalog.deploy --target "$$TARGET" --deploy
 
 deploy-data-agent:  ## Conversational Analytics Data Agent をデプロイ (要 ADC)
 	$(UV) sync
