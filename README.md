@@ -131,6 +131,10 @@ Knowledge Catalog 向けの業務規則を OKF v0.3 で管理します。各事�
 | moving | `kurashi-works-moving-spoke` | [引越しの集計規則](knowledge_catalog/definitions/moving/context_set/bundle/documents/business-rules.md) |
 | ec | `kurashi-works-ec-spoke` | [家電ECの集計規則](knowledge_catalog/definitions/ec/context_set/bundle/documents/business-rules.md) |
 
+各ページの `tags` は事業別用語集のカテゴリ ID、`status` は公開版の状態です。`generated.at` は本文を実質的に変更した日時です。`verified` には出典と記載内容を照合した機械検証を記録します。本文の変更後は再検証してください。この PoC では再レビュー日を設けず、`stale_after` を省略します。
+
+`sources` は DDL と用語集のリポジトリ内での所在を示します。`author` の `git-author:<コミットハッシュ>` はその版の Git 著者への参照です。`last_modified` はその出典を最後に変更したコミットの日時です。再取得時は本文と内部リンクに加え、これらの項目を YAML の値として照合します。
+
 `python -m pytest knowledge_catalog/test_context_set.py` でページ構成、親子関係、内部リンク、出典と列参照を検査します。クラウドへの接続は不要です。
 
 同期には公式の `@google-cloud/kcmd` を使います。対象事業のプロジェクトと `us-central1` を照合し、事業ごとにリポジトリ外の空の作業場所を用意します。既存の Context Set がある場合は先に取得して差分を確認します。対象の `bundle/` を使って公開内容をプレビューし、公開後は別の作業場所に再取得して各ページの本文とリンクを照合します。実際のプロジェクト ID を含む設定ファイル、同期状態、実行ログはリポジトリに置きません。

@@ -1,9 +1,39 @@
 import re
+from datetime import datetime
 
 import pytest
 import yaml
 
 from knowledge_catalog.deploy import DEFINITIONS_DIR, definition_for
+
+
+def timestamp(value):
+    instant = datetime.fromisoformat(value)
+    assert instant.tzinfo is not None
+    return instant
+
+
+def check_provenance(metadata, target, dataset, glossary):
+    assert "superseded_by" not in metadata
+    assert metadata["status"] == "stable"
+    assert sorted(metadata["tags"]) == sorted(c["id"] for c in glossary["categories"])
+    assert metadata["generated"]["by"].startswith("process:")
+    generated = timestamp(metadata["generated"]["at"])
+    assert metadata["verified"]
+    for event in metadata["verified"]:
+        assert event["by"].startswith("process:")
+        assert timestamp(event["at"]) >= generated
+    assert "stale_after" not in metadata
+    paths = {
+        "ddl": f"bigquery/definitions/{target}/{dataset}.sql",
+        "glossary": f"knowledge_catalog/definitions/{target}/{dataset}.json",
+    }
+    sources = metadata["sources"]
+    assert sorted(source["id"] for source in sources) == sorted(paths)
+    for source in sources:
+        assert source["resource"] == f"リポジトリ内の {paths[source['id']]}"
+        assert re.fullmatch("git-author:[a-f0-9]{40}", source["author"])
+        assert timestamp(source["last_modified"]) <= generated
 
 
 @pytest.mark.parametrize("target", ["moving", "ec"])
@@ -28,6 +58,7 @@ def test_context_set(target):
             assert metadata == {"okf_version": "0.3"} and not body.strip()
             continue
         key = name.removesuffix(".md")
+        check_provenance(metadata, target, dataset, glossary)
         kind, parent = entries[key]
         assert metadata["type"] == kind
         assert metadata.get("extra", {}).get("resource", {}).get("parent") == parent
