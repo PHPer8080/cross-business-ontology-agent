@@ -36,7 +36,7 @@ def build_bigquery_analytics_plugin() -> BigQueryAgentAnalyticsPlugin | None:
         table_id=os.environ.get("AGENT_ANALYTICS_TABLE", DEFAULT_TABLE_ID),
         exactly_once_delivery=env_bool("AGENT_ANALYTICS_EXACTLY_ONCE"),
         create_views=False,
-        custom_tags={"app": "ec-analytics"},
+        custom_tags={"app": "cross_business_ontology_agent"},
     )
 
     logger.info("行動ログを BigQuery に記録します: %s.%s.%s", project_id, dataset_id, config.table_id)

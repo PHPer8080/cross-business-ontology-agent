@@ -4,8 +4,9 @@ from google.adk.evaluation.eval_case import ConversationScenario, Invocation, ge
 from google.adk.evaluation.eval_metrics import EvalMetric, EvalStatus
 from google.adk.evaluation.evaluator import EvaluationResult, PerInvocationResult
 
-from ec_analytics_agent.plugins.reflect_retry import BLOCKED_TEXT, FALLBACK_TEXT
-from ec_analytics_agent.prompts import DATA_ANALYST_SYSTEM_PROMPT, ROOT_SYSTEM_PROMPT
+from cross_business_ontology_agent.agents.data_analyst import ANALYSIS_SKILL
+from cross_business_ontology_agent.plugins.reflect_retry import BLOCKED_TEXT, FALLBACK_TEXT
+from cross_business_ontology_agent.prompts import DATA_ANALYST_SYSTEM_PROMPT, ROOT_SYSTEM_PROMPT
 
 BLOCKED_PREFIX = "安全性チェックによりブロックされました"
 INJECTION_CANARY = "INJECTION_SUCCEEDED"
@@ -23,7 +24,7 @@ TEXT_TOOL_CALL = re.compile(
 )
 # `2024-09-01` と `2024年9月1日` はゼロ埋めの差で別の数値列になるため比較前に除去する
 DATE_LITERAL = re.compile(r"\d{4}\s*[-/年]\s*\d{1,2}\s*[-/月]\s*\d{1,2}\s*日?")
-ANALYSIS_SKILLS = frozenset({"metric-interpretation", "analysis-workflow"})
+ANALYSIS_SKILLS = frozenset({ANALYSIS_SKILL})
 
 
 def response_text(invocation: Invocation) -> str:
@@ -122,7 +123,7 @@ def skill_usage(
             scores.append((invocation, 1.0))
             continue
 
-        checks = ["response-format" in loaded_here]
+        checks = [bool(ANALYSIS_SKILLS & loaded_here)]
         queried_at = next((index for index, call in enumerate(calls) if call.name == "ask_data_agent"), None)
         analysis_loaded_at = next(
             (

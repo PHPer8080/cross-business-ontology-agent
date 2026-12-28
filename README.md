@@ -131,10 +131,33 @@ Knowledge Catalog 向けの業務規則を OKF v0.3 で管理します。各事�
 | moving | `kurashi-works-moving-spoke` | [引越しの集計規則](knowledge_catalog/definitions/moving/context_set/bundle/documents/business-rules.md) |
 | ec | `kurashi-works-ec-spoke` | [家電ECの集計規則](knowledge_catalog/definitions/ec/context_set/bundle/documents/business-rules.md) |
 
-各ページの `tags` は事業別用語集のカテゴリ ID、`status` は公開版の状態です。`generated.at` は本文を実質的に変更した日時です。`verified` には出典と記載内容を照合した機械検証を記録します。本文の変更後は再検証してください。この PoC では再レビュー日を設けず、`stale_after` を省略します。
+カテゴリは事業別用語集で管理します。Context Set は事業ごとに全文を取得するため、各ページの `tags` は省略します。`status` は公開版の状態です。`generated.at` は本文を実質的に変更した日時です。`verified` には出典と記載内容を照合した機械検証を記録します。本文の変更後は再検証してください。この PoC では再レビュー日を設けず、`stale_after` を省略します。
 
 `sources` は DDL と用語集のリポジトリ内での所在を示します。`author` の `git-author:<コミットハッシュ>` はその版の Git 著者への参照です。`last_modified` はその出典を最後に変更したコミットの日時です。再取得時は本文と内部リンクに加え、これらの項目を YAML の値として照合します。
 
 `python -m pytest knowledge_catalog/test_context_set.py` でページ構成、親子関係、内部リンク、出典と列参照を検査します。クラウドへの接続は不要です。
 
 同期には公式の `@google-cloud/kcmd` を使います。対象事業のプロジェクトと `us-central1` を照合し、事業ごとにリポジトリ外の空の作業場所を用意します。既存の Context Set がある場合は先に取得して差分を確認します。対象の `bundle/` を使って公開内容をプレビューし、公開後は別の作業場所に再取得して各ページの本文とリンクを照合します。実際のプロジェクト ID を含む設定ファイル、同期状態、実行ログはリポジトリに置きません。
+
+### 7. 事業横断アプリのローカル起動
+
+[cross_business_ontology_agent](src/cross_business_ontology_agent/) を引越し・家電 EC の分析に使います。モデルを利用できる環境で `make web` を実行し、`http://127.0.0.1:8000/dev-ui/` を開きます。開発用 UI は外部公開しないでください。
+
+各 Phase で同一の実行主体に固定した ADC を使います。Root は分析依頼を DataAnalyst に引き継ぎます。DataAnalyst は配備定義と Registry の接続先が一致する場合に限り、Data Agent の `ask_data_agent` を使います。分析 Skill の本文と参照資料の配置先はハブの Agent Registry です。アプリには同梱しません。現在は Agent Registry からの Skill 取得と MCP による業務規則の取得が未接続のため、データ取得を停止しています。旧 EC の定義やローカル Skill に切り替わることはありません。`make eval` のケースは従来の EC 用です。
+
+次のテストではモデル応答と ADC を模擬します。
+
+```bash
+env -u AGENT_ANALYTICS_DATASET -u MODEL_ARMOR_TEMPLATE .venv/bin/python -m pytest -q tests/test_cross_business_ontology_agent.py tests/test_skill_boundary.py
+```
+
+### 8. ハブへの分析 Skill の初回登録と照合
+
+[登録・照合コマンド](agent_registry/deploy.py) はリポジトリ外にある検査済みの `kurashi-works-analysis.zip` を対象にします。Google Cloud CLI と ADC を用意し、ハブの `GOOGLE_CLOUD_PROJECT` と `SKILL_LOCATION` を指定します。未指定の場合は対話で入力します。[単独 Skill の配置先](https://docs.cloud.google.com/agent-registry/regional-endpoints) は `global`、`us`、`eu` です。
+
+```bash
+make deploy-analysis-skill PYTHON=.venv/bin/python SKILL_ZIP=/path/to/kurashi-works-analysis.zip
+make check-analysis-skill PYTHON=.venv/bin/python
+```
+
+ハブのデータセットとテーブルを確認し、指定した場所に登録がない場合に限り新規作成します。既存の登録は上書きしません。既定版の有効化とスキャンの成功を確認してから、本文と参照資料をダウンロードし、ファイル別 SHA-256 と ADK の `GCPSkillRegistry` 取得結果を照合します。登録済みの照合だけなら ZIP は不要です。アプリでの分析ターンへの組み込みは別途行います。

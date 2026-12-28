@@ -2,7 +2,6 @@
 type: Knowledge Base Index
 title: "家電ECの業務資料"
 description: "家電ECの指標に使う集計単位と基準日の一覧。"
-tags: [ec-calendar, ec-customer, ec-product, ec-order, ec-purchase, ec-discount, ec-shipment, ec-sales, ec-return]
 status: stable
 generated:
   by: "process:codex"

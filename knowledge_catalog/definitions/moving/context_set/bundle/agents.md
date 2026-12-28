@@ -2,7 +2,6 @@
 type: Context Set
 title: "くらしワークス社 引越し"
 description: "引越し事業では、見積・成約・作業・キャンセルの各業務日を区別し、世帯構成、支店別の応援、成約率、付帯率、売上を集計する。"
-tags: [moving-calendar, moving-household, moving-quote, moving-contract, moving-operations, moving-sales]
 status: stable
 generated:
   by: "process:codex"

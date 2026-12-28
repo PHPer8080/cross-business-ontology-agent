@@ -2,7 +2,6 @@
 type: Context Set
 title: "くらしワークス社 家電EC"
 description: "家電ECの注文・出荷・返品を基に、商品別の販売実績と返品率、会員の購入履歴、ゲスト購入比率の集計方法を定める。"
-tags: [ec-calendar, ec-customer, ec-product, ec-order, ec-purchase, ec-discount, ec-shipment, ec-sales, ec-return]
 status: stable
 generated:
   by: "process:codex"

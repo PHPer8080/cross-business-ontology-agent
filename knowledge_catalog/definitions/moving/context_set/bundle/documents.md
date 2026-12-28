@@ -2,7 +2,6 @@
 type: Knowledge Base Index
 title: "引越しの業務資料"
 description: "引越しの指標に使う集計単位と基準日の一覧。"
-tags: [moving-calendar, moving-household, moving-quote, moving-contract, moving-operations, moving-sales]
 status: stable
 generated:
   by: "process:codex"

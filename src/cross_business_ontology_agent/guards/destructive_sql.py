@@ -4,7 +4,7 @@ from typing import Any
 from google.adk.tools import BaseTool, ToolContext
 
 DESTRUCTIVE_SQL_PATTERN = re.compile(
-    r"\b(DELETE|DROP|TRUNCATE|UPDATE|INSERT|ALTER|CREATE|MERGE)\b",
+    r"\b(DELETE|DROP|TRUNCATE|UPDATE|INSERT|ALTER|CREATE|MERGE|GRANT|REVOKE|CALL|EXECUTE)\b",
     re.IGNORECASE,
 )
 
@@ -14,6 +14,6 @@ def block_destructive_sql_intent(tool: BaseTool, args: dict[str, Any], tool_cont
     if tool.name != "ask_data_agent":
         return None
     query_text = args.get("query", "")
-    if DESTRUCTIVE_SQL_PATTERN.search(query_text):
+    if not isinstance(query_text, str) or not query_text.strip() or DESTRUCTIVE_SQL_PATTERN.search(query_text):
         return {"error": "データの参照のみ対応しています。"}
     return None

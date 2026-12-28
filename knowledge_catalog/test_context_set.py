@@ -13,10 +13,10 @@ def timestamp(value):
     return instant
 
 
-def check_provenance(metadata, target, dataset, glossary):
+def check_provenance(metadata, target, dataset):
     assert "superseded_by" not in metadata
     assert metadata["status"] == "stable"
-    assert sorted(metadata["tags"]) == sorted(c["id"] for c in glossary["categories"])
+    assert "tags" not in metadata
     assert metadata["generated"]["by"].startswith("process:")
     generated = timestamp(metadata["generated"]["at"])
     assert metadata["verified"]
@@ -58,7 +58,7 @@ def test_context_set(target):
             assert metadata == {"okf_version": "0.3"} and not body.strip()
             continue
         key = name.removesuffix(".md")
-        check_provenance(metadata, target, dataset, glossary)
+        check_provenance(metadata, target, dataset)
         kind, parent = entries[key]
         assert metadata["type"] == kind
         assert metadata.get("extra", {}).get("resource", {}).get("parent") == parent
