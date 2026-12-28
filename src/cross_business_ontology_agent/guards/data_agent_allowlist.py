@@ -23,27 +23,40 @@ AGENT_SUMMARIES = {key: analysis_summary(body) for key, body in AGENT_DEFINITION
 DATA_AGENT_SUMMARY = "\n".join(AGENT_SUMMARIES.values())
 
 
+# ADK は事前ガードの返答も事後ガードに渡す。外部の取得結果と型で区別する。
+class ToolRejected(dict):
+    pass
+
+
+class MissingPrerequisite(ToolRejected):
+    pass
+
+
 def build_data_agent_guard(allowed_names: tuple[str, ...]):
     def restrict_data_agent(tool: BaseTool, args: dict[str, Any], tool_context: ToolContext) -> dict | None:
         if tool_context.state.get("temp:analysis_failed") == tool_context.invocation_id:
-            return {"error": UNAVAILABLE}
+            return ToolRejected(error=UNAVAILABLE)
         if tool.name not in ("load_context_set", "ask_data_agent"):
             return None
         name = args.get("data_agent_name")
         if name not in allowed_names:
-            return {"error": "指定された Data Agent は参照できません。"}
+            return ToolRejected(error="指定された Data Agent は参照できません。")
         # ADK は設定した ADC よりセッション内の資格情報を優先する。
         if DATA_AGENT_TOKEN_CACHE_KEY in tool_context.state:
-            return {"error": "別の認証情報を含むセッションは利用できません。"}
+            return ToolRejected(error="別の認証情報を含むセッションは利用できません。")
         if tool_context.state.get("temp:skill_loaded") != tool_context.invocation_id:
-            return {"error": "このターンで分析スキルを取得してください。"}
+            return MissingPrerequisite(
+                next_step="このターンで load_skill → load_context_set → ask_data_agent の順に実行してください。"
+            )
         if tool.name == "load_context_set":
-            return None if set(args) == {"data_agent_name"} else {"error": UNAVAILABLE}
+            return None if set(args) == {"data_agent_name"} else ToolRejected(error=UNAVAILABLE)
         context = tool_context.state.get("temp:context_set")
         if not context or context[0] != tool_context.invocation_id or context[1] != name:
-            return {"error": "このターンで対象事業の業務規則を取得してください。"}
+            return MissingPrerequisite(
+                next_step="このターンで同じ宛先の load_context_set を実行してから ask_data_agent を呼んでください。"
+            )
         if set(args) != {"data_agent_name", "query"} or context[2] in args["query"] or "## 業務規則" in args["query"]:
-            return {"error": "問いだけを指定してください。"}
+            return ToolRejected(error="問いだけを指定してください。")
         # モデルに本文を転記させず、照合済みの固定順を維持する。
         args["query"] += "\n\n## 業務規則\n\n" + context[2]
         return None
@@ -69,28 +82,34 @@ def has_analysis_result(messages: Any) -> bool:
     return False
 
 
+def valid_tool_result(tool, args, tool_response, instructions):
+    # list_skills は辞書ではなくカタログの文字列を返す。
+    if tool.name not in ("load_skill", "load_skill_resource", "load_context_set", "ask_data_agent"):
+        return True
+    result = tool_response if isinstance(tool_response, dict) else {}
+    valid = bool(result) and not result.get("error") and result.get("status") != "ERROR"
+    if tool.name == "ask_data_agent":
+        valid = valid and result.get("status") == "SUCCESS" and has_analysis_result(result.get("response"))
+    elif tool.name == "load_skill":
+        name = args.get("skill_name")
+        valid = (
+            valid
+            and name in instructions
+            and result.get("skill_name") == name
+            and (result.get("instructions") == instructions[name])
+        )
+    return valid
+
+
 def build_analysis_result_guard(instructions: dict[str, str]):
     def check_result(
         tool: BaseTool, args: dict[str, Any], tool_context: ToolContext, tool_response: Any
     ) -> dict | None:
-        # list_skills は辞書ではなくカタログの文字列を返す。
-        if tool.name not in ("load_skill", "load_skill_resource", "load_context_set", "ask_data_agent"):
+        if isinstance(tool_response, MissingPrerequisite):
             return None
-        result = tool_response if isinstance(tool_response, dict) else {}
-        valid = bool(result) and not result.get("error") and result.get("status") != "ERROR"
-        if tool.name == "ask_data_agent":
-            valid = valid and result.get("status") == "SUCCESS" and has_analysis_result(result.get("response"))
-        elif tool.name == "load_skill":
-            name = args.get("skill_name")
-            valid = (
-                valid
-                and name in instructions
-                and result.get("skill_name") == name
-                and (result.get("instructions") == instructions[name])
-            )
-            if valid:
+        if valid_tool_result(tool, args, tool_response, instructions):
+            if tool.name == "load_skill":
                 tool_context.state["temp:skill_loaded"] = tool_context.invocation_id
-        if valid:
             return None
         tool_context.state["temp:context_set"] = None
         tool_context.state["temp:analysis_failed"] = tool_context.invocation_id

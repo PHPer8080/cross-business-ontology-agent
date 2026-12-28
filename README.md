@@ -433,7 +433,8 @@ make deploy-model-armor MODEL_ARMOR_DEFINITIONS=kurashi-works-analysis
 ログの内容と閲覧権限を確認し、記録する場合に限り、配備用の権限で保存先を用意してからアプリを起動します。
 
 [ADK のログ設定][bigquery-agent-analytics]で実行・エージェント・ツールの開始と完了、モデルへのリクエスト発生を記録します。
-本文・添付内容・属性の列を除外し、応答や例外のメッセージを含むイベントは保存しません。
+ツールイベントの `content` には許可したツール名だけを記録します。ほかのイベントは空のオブジェクトです。
+質問・回答・SQL・引数・例外本文は記録せず、添付内容と属性の列を除外します。
 利用者 ID とセッション ID には個人情報や認証情報を含めないでください。専用表を使い、プロジェクトから継承する閲覧権限も確認してください。
 
 ```bash
@@ -468,7 +469,8 @@ asyncio.run(main())
 PY
 ```
 
-表の作成と `content`、`content_parts`、`attributes` の 3 列がないことを確認し、
+既存表でも上記の初期化で ADK が `content` 列を追加します。初期化後に `content` があり、
+`content_parts` と `attributes` がないことを確認し、
 分析用 SA に[表単位の BigQuery Data Editor][control-access-to-resources-iam] を付与します。
 このロールには読み取り・削除も含まれます。分析用シェルにも同じ `AGENT_ANALYTICS_DATASET` と
 `AGENT_ANALYTICS_LOCATION` を設定します。
@@ -480,6 +482,30 @@ PY
 - アプリは `GOOGLE_CLOUD_PROJECT` を使います。作成先と揃えてください。
   表名は `AGENT_ANALYTICS_TABLE`（既定 `agent_events`）、
   厳密に 1 回の配信は `AGENT_ANALYTICS_EXACTLY_ONCE`（既定は無効）で設定します。
+
+#### 行動ログの調査
+
+[調査用エージェント](data_agents/definitions/operations/agent-log-investigator.json) は
+業務用 3 件の一括配備と ADK の呼び出し対象から外しています。ハブのログ表だけを参照します。
+配備用シェルで `GOOGLE_CLOUD_PROJECT` と `AGENT_ANALYTICS_DATASET` を設定し、
+表名を変更した場合はアプリと同じ `AGENT_ANALYTICS_TABLE` を指定します。
+
+```bash
+make deploy-data-agent DATA_AGENT_DEFINITIONS=operations/agent-log-investigator
+```
+
+公開設定の参照先がログ表 1 件であることを確認し、BigQuery から「直近 24 時間の
+ask_data_agent の実行完了、拒否、失敗を集計して。同じターンで復帰した件数は？」と尋ねます。
+
+| イベント | 意味 |
+|---|---|
+| `TOOL_STARTING` | 呼び出し要求。実行前の拒否も含む |
+| `TOOL_COMPLETED` | ツールの実行完了。回答の正しさは別途検証 |
+| `TOOL_ERROR` と `REJECTED` | 手順不足や許可外などによる実行前の拒否 |
+| `TOOL_ERROR` と `FAILED` | 例外や取得結果の検査失敗 |
+
+ツール名は `JSON_VALUE(content, '$.tool')`、区分は `event_type` と `error_message` で確認します。
+ツール名がない旧行は判定不能です。Data Agent 内部の処理や SQL の実行有無はこの表だけでは特定できません。
 
 #### 分析用シェルでの起動
 
@@ -546,7 +572,8 @@ Data Agent、Model Armor、行動ログには同じ分析用 SA を使います�
 - [接続先の解決][registry-endpoints] には 3 つの異なるプロジェクト ID を使います。
   ADK が設定を読み込んだ後に未設定の変数があれば、その変数名を表示してアプリの読み込みを停止します。
   アプリが接続先を照合できない場合は分析ツールを登録しません。
-- `load_skill` が成功したターンで、`load_context_set` が [MCP の lookup_entry][lookup-entry]
+- 追加質問でも分析のたびに `load_skill` を実行します。手順を飛ばした場合は照会を保留し、モデルに次の手順を返します。
+  同じターンで `load_skill` が成功すると、`load_context_set` が [MCP の lookup_entry][lookup-entry]
   を呼びます。専用 Agent には対象事業の 3 ページ、横断用には引越し・家電 EC の順で 6 ページを取得します。
   モデルにはページやプロジェクトの指定を許可しません。
 - [本文と順序の照合][context-set] には Makefile の `MOVING_CONTEXT_SET`、`EC_CONTEXT_SET`
@@ -648,7 +675,7 @@ Web と評価では Gemini の明示キャッシュを作成しません。
 [model-armor]: src/cross_business_ontology_agent/plugins/model_armor.py
 [SanitizationResult]: https://docs.cloud.google.com/model-armor/reference/rest/v1/SanitizationResult
 [bigquery-analytics]: src/cross_business_ontology_agent/plugins/bigquery_analytics.py
-[bigquery-agent-analytics]: https://adk.dev/integrations/bigquery-agent-analytics/
+[bigquery-agent-analytics]: https://adk.dev/observability/bigquery-agent-analytics/
 [control-access-to-resources-iam]: https://docs.cloud.google.com/bigquery/docs/control-access-to-resources-iam
 [bq-cli-reference]: https://docs.cloud.google.com/bigquery/docs/reference/bq-cli-reference
 [google.auth.impersonated-credentials.html]: https://google-auth.readthedocs.io/en/latest/reference/google.auth.impersonated_credentials.html

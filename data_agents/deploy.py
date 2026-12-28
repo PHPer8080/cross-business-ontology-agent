@@ -31,7 +31,13 @@ def upsert(
     project_id: str,
 ) -> str:
     body_json = Template(definition.read_text()).substitute(
-        {key: os.environ[key] for key in ("EC_PROJECT_ID", "MOVING_PROJECT_ID") if key in os.environ}
+        GOOGLE_CLOUD_PROJECT=project_id,
+        AGENT_ANALYTICS_TABLE=os.environ.get("AGENT_ANALYTICS_TABLE", "agent_events"),
+        **{
+            key: os.environ[key]
+            for key in ("EC_PROJECT_ID", "MOVING_PROJECT_ID", "AGENT_ANALYTICS_DATASET")
+            if key in os.environ
+        },
     )
     data_agent = geminidataanalytics.DataAgent.from_json(body_json)
 
@@ -57,7 +63,10 @@ def resolve_definitions(names: list[str]) -> list[Path]:
         names = [path.name for path in sorted(DEFINITIONS_DIR.glob("*.json"))]
     definitions = []
     for name in names:
-        path = DEFINITIONS_DIR / f"{Path(name).stem}.json"
+        directory = DEFINITIONS_DIR
+        if Path(name).parent == Path("operations"):
+            directory = DEFINITIONS_DIR / "operations"
+        path = directory / f"{Path(name).stem}.json"
         if path.name.startswith(("credentials", "service-account", ".")) or path.is_symlink() or not path.is_file():
             logger.error("定義ファイルが見つかりません: %s", path)
             sys.exit(1)

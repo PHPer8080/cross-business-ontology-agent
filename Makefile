@@ -100,7 +100,7 @@ deploy-analysis-skill:  ## Skill を初回登録または照合 (SKILL_DEFINITIO
 update-analysis-skill:  ## Skill の版を追加または再利用 (SKILL_DEFINITIONS 必須、既定版を維持)
 	set -f; $(PYTHON) -m agent_registry.deploy --update -- $$SKILL_DEFINITIONS
 
-deploy-data-agent:  ## Data Agent を作成・更新 (DATA_AGENT_DEFINITIONS 省略時は全件)
+deploy-data-agent:  ## Data Agent を作成・更新 (省略時は業務用のみ、ログ調査は DATA_AGENT_DEFINITIONS=operations/agent-log-investigator)
 	set -f; $(PYTHON) data_agents/deploy.py $$DATA_AGENT_DEFINITIONS
 
 deploy-model-armor:  ## Model Armor テンプレートを作成・更新 (MODEL_ARMOR_DEFINITIONS 省略時は全件)

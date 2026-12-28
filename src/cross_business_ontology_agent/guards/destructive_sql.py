@@ -3,6 +3,8 @@ from typing import Any
 
 from google.adk.tools import BaseTool, ToolContext
 
+from .data_agent_allowlist import ToolRejected
+
 DESTRUCTIVE_SQL_PATTERN = re.compile(
     r"\b(DELETE|DROP|TRUNCATE|UPDATE|INSERT|ALTER|CREATE|MERGE|GRANT|REVOKE|CALL|EXECUTE)\b",
     re.IGNORECASE,
@@ -15,5 +17,5 @@ def block_destructive_sql_intent(tool: BaseTool, args: dict[str, Any], tool_cont
         return None
     query_text = args.get("query", "")
     if not isinstance(query_text, str) or not query_text.strip() or DESTRUCTIVE_SQL_PATTERN.search(query_text):
-        return {"error": "データの参照のみ対応しています。"}
+        return ToolRejected(error="データの参照のみ対応しています。")
     return None

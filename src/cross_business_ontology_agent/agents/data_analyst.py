@@ -85,7 +85,7 @@ def analysis_tools():
     return [skills, reader, data_toolset], agents
 
 
-def build_data_analyst() -> LlmAgent:
+def build_data_analyst() -> tuple[LlmAgent, dict[str, str]]:
     try:
         tools, agents = analysis_tools()
     except (GoogleAuthError, RequestException, KeyError, ValueError, TypeError, BadZipFile, AttributeError) as exc:
@@ -98,7 +98,7 @@ def build_data_analyst() -> LlmAgent:
         )
 
     instructions = {s.name: s.instructions for s in tools[0].skills} if tools else {}
-    return LlmAgent(
+    agent = LlmAgent(
         model=model,
         name="data_analyst",
         description=DATA_ANALYST_DESCRIPTION,
@@ -110,6 +110,7 @@ def build_data_analyst() -> LlmAgent:
         planner=BuiltInPlanner(thinking_config=types.ThinkingConfig(thinking_level=types.ThinkingLevel.MEDIUM)),
         generate_content_config=types.GenerateContentConfig(safety_settings=SAFETY_SETTINGS),
     )
+    return agent, instructions
 
 
-data_analyst_agent = build_data_analyst()
+data_analyst_agent, skill_instructions = build_data_analyst()
