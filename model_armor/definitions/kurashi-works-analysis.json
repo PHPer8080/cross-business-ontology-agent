@@ -23,7 +23,7 @@
   },
   "templateMetadata": {
     "enforcementType": "INSPECT_AND_BLOCK",
-    "logSanitizeOperations": true,
+    "logSanitizeOperations": false,
     "logTemplateOperations": true,
     "ignorePartialInvocationFailures": false
   }

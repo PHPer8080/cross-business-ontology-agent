@@ -13,8 +13,6 @@ logger = logging.getLogger(__name__)
 
 SCOPES = ["https://www.googleapis.com/auth/cloud-platform"]
 DEFAULT_LOCATION = "us-central1"
-MATCH_FOUND = "MATCH_FOUND"
-BLOCKING_FILTERS = ("sdp", "pi_and_jailbreak", "rai", "malicious_uris", "csam")
 # 初回はコールドスタートで 10 秒程度かかる (2 回目以降は 1 秒未満)
 TIMEOUT_SECONDS = 30
 
@@ -58,20 +56,15 @@ class ModelArmorPlugin(BasePlugin):
         try:
             response = self.session.post(f"{self.url}:{method}", json={key: {"text": text}}, timeout=TIMEOUT_SECONDS)
             response.raise_for_status()
+            result = response.json()["sanitizationResult"]
+            # SDP は他のフィルタと判定の階層が異なるため、総合判定を使う。
+            if result["filterMatchState"] == "MATCH_FOUND":
+                return text_response(BLOCKED_MESSAGE)
+            if result["filterMatchState"] != "NO_MATCH_FOUND" or result["invocationResult"] != "SUCCESS":
+                raise ValueError("Model Armor の検査が完了していません")
         except Exception:
             logger.exception("Model Armor %s の呼び出しに失敗しました", method)
             return text_response(UNAVAILABLE_MESSAGE) if self.fail_closed else None
-
-        result = response.json().get("sanitizationResult", {})
-        if result.get("filterMatchState") != MATCH_FOUND:
-            return None
-        filters = result.get("filterResults") or {}
-
-        for name in BLOCKING_FILTERS:
-            details = (filters.get(name) or {}).values()
-            if any(isinstance(d, dict) and d.get("matchState") == MATCH_FOUND for d in details):
-                logger.warning("Model Armor がブロックしました: filter=%s", name)
-                return text_response(BLOCKED_MESSAGE)
         return None
 
     async def before_model_callback(

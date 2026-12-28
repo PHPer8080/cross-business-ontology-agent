@@ -36,7 +36,17 @@ def build_bigquery_analytics_plugin() -> BigQueryAgentAnalyticsPlugin | None:
         table_id=os.environ.get("AGENT_ANALYTICS_TABLE", DEFAULT_TABLE_ID),
         exactly_once_delivery=env_bool("AGENT_ANALYTICS_EXACTLY_ONCE"),
         create_views=False,
-        custom_tags={"app": "cross_business_ontology_agent"},
+        payload_column_denylist=["content", "content_parts", "attributes"],
+        # LLM_RESPONSE とエラーイベントには本文とは別に error_message が残る。
+        event_allowlist=[
+            "INVOCATION_STARTING",
+            "INVOCATION_COMPLETED",
+            "AGENT_STARTING",
+            "AGENT_COMPLETED",
+            "LLM_REQUEST",
+            "TOOL_STARTING",
+            "TOOL_COMPLETED",
+        ],
     )
 
     logger.info("行動ログを BigQuery に記録します: %s.%s.%s", project_id, dataset_id, config.table_id)

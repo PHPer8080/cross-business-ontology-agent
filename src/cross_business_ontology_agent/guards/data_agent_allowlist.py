@@ -1,12 +1,13 @@
 import json
-import os
-import re
+from collections.abc import Set
 from typing import Any
 
 from google.adk.tools import BaseTool, ToolContext
 from google.adk.tools.data_agent.credentials import DATA_AGENT_TOKEN_CACHE_KEY
 
-from data_agents.deploy import LOCATION, agent_id, resolve_definitions
+from data_agents.deploy import agent_id, resolve_definitions
+
+from ..prompts import UNAVAILABLE
 
 
 def analysis_summary(definition):
@@ -22,27 +23,64 @@ if not AGENT_SUMMARIES:
 DATA_AGENT_SUMMARY = "\n".join(AGENT_SUMMARIES.values())
 
 
-def confirmed_agents(deployed_names: tuple[str, ...], registry_names: tuple[str, ...]) -> dict[str, str]:
-    hub = os.getenv("GOOGLE_CLOUD_PROJECT", "")
-    expected = {
-        f"projects/{hub}/locations/{LOCATION}/dataAgents/{name}": summary for name, summary in AGENT_SUMMARIES.items()
-    }
-    if not re.fullmatch("[a-z][a-z0-9-]{4,28}[a-z0-9]", hub) or any(
-        sorted(names) != sorted(expected) for names in (deployed_names, registry_names)
-    ):
+def confirmed_agents(parent: str, names: Set[str]) -> dict[str, str]:
+    expected = {f"{parent}/dataAgents/{name}": summary for name, summary in AGENT_SUMMARIES.items()}
+    if names != expected.keys():
         raise ValueError("許可済みの Data Agent と一致しません。")
     return expected
 
 
 def build_data_agent_guard(allowed_names: tuple[str, ...]):
     def restrict_data_agent(tool: BaseTool, args: dict[str, Any], tool_context: ToolContext) -> dict | None:
-        if tool.name != "ask_data_agent":
+        if tool_context.state.get("temp:analysis_failed") == tool_context.invocation_id:
+            return {"error": UNAVAILABLE}
+        if tool.name not in ("load_context_set", "ask_data_agent"):
             return None
-        if args.get("data_agent_name") not in allowed_names:
+        name = args.get("data_agent_name")
+        if name not in allowed_names:
             return {"error": "指定された Data Agent は参照できません。"}
         # ADK は設定した ADC よりセッション内の資格情報を優先する。
         if DATA_AGENT_TOKEN_CACHE_KEY in tool_context.state:
             return {"error": "別の認証情報を含むセッションは利用できません。"}
+        if tool_context.state.get("temp:skill_loaded") != tool_context.invocation_id:
+            return {"error": "このターンで分析スキルを取得してください。"}
+        if tool.name == "load_context_set":
+            return None if set(args) == {"data_agent_name"} else {"error": UNAVAILABLE}
+        context = tool_context.state.get("temp:context_set")
+        if not context or context[0] != tool_context.invocation_id or context[1] != name:
+            return {"error": "このターンで対象事業の業務規則を取得してください。"}
+        if set(args) != {"data_agent_name", "query"} or context[2] in args["query"] or "## 業務規則" in args["query"]:
+            return {"error": "問いだけを指定してください。"}
+        # モデルに本文を転記させず、照合済みの固定順を維持する。
+        args["query"] += "\n\n## 業務規則\n\n" + context[2]
         return None
 
     return restrict_data_agent
+
+
+def build_analysis_result_guard(instructions: dict[str, str]):
+    def check_result(
+        tool: BaseTool, args: dict[str, Any], tool_context: ToolContext, tool_response: Any
+    ) -> dict | None:
+        # list_skills は辞書ではなくカタログの文字列を返す。
+        if tool.name not in ("load_skill", "load_skill_resource", "load_context_set", "ask_data_agent"):
+            return None
+        result = tool_response if isinstance(tool_response, dict) else {}
+        valid = bool(result) and not result.get("error") and result.get("status") != "ERROR"
+        if tool.name == "load_skill":
+            name = args.get("skill_name")
+            valid = (
+                valid
+                and name in instructions
+                and result.get("skill_name") == name
+                and (result.get("instructions") == instructions[name])
+            )
+            if valid:
+                tool_context.state["temp:skill_loaded"] = tool_context.invocation_id
+        if valid:
+            return None
+        tool_context.state["temp:context_set"] = None
+        tool_context.state["temp:analysis_failed"] = tool_context.invocation_id
+        return {"error": UNAVAILABLE}
+
+    return check_result

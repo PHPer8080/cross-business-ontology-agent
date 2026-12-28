@@ -4,12 +4,12 @@
 
 事業別の知識だけで回答する場合と、共通会員基盤や全社のオントロジーを加えた場合で、事業横断の分析精度がどう変わるかを検証するプロジェクトです。引越しと家電 EC の合成データを使います。
 
-**現在の対象は Phase 0 です。** テストデータの生成、事業別リソースとハブの配備、ADK のローカル起動に対応しています。アプリは Registry の固定版 Skill と Knowledge Catalog MCP の取得処理が未接続のため、Data Agent への問い合わせを停止しています。全 Phase 共通の 38 問は評価計画で、`make eval` は従来の EC 用です。
+**現在の対象は Phase 0 です。** テストデータの生成、事業別リソースとハブの配備、ADK のローカル起動に対応しています。DataAnalyst は Registry の固定版 Skill と接続先を照合し、Knowledge Catalog MCP から取得した業務規則を問いに添えて Data Agent に送信します。`make eval` は既定で引越しと家電 EC の開発用ケースを各 1 問実行します。全 Phase 共通の 38 問は本評価用に計画しています。
 
 | 配置先 | Phase 0 の管理対象 |
 |---|---|
 | 引越し・家電 EC | 各事業の [テーブル](bigquery/table/)、[Graph](bigquery/graph/)、[用語集と Entry Link](knowledge_catalog/glossary/)、[Context Set](knowledge_catalog/knowledge/) |
-| ハブ | [分析 Skill 4 件](agent_registry/definitions/)、[Data Agent 3 件](data_agents/definitions/)、任意の Model Armor と行動ログ |
+| ハブ | [分析 Skill 4 件](agent_registry/definitions/)、[Data Agent 3 件](data_agents/definitions/)、Model Armor（本評価で必須）、行動ログ（任意） |
 | ローカル | [テストデータ](bigquery/test_data/)、[ADK アプリ](src/cross_business_ontology_agent/)、[評価](eval/) |
 
 ## セットアップ
@@ -79,6 +79,8 @@ Phase 0 の用語集は家電 EC と引越しの 2 事業が対象です。[配�
 |---|---|---|---:|---:|---:|---:|
 | moving | `MOVING_PROJECT_ID` | `kurashi-works-moving` | 6 | 54 | 207 | 7 |
 | ec | `EC_PROJECT_ID` | `kurashi-works-ec` | 9 | 60 | 198 | 10 |
+
+[事業用語の定義](https://docs.cloud.google.com/bigquery/docs/create-data-agents)は Knowledge Catalog の Glossary で管理し、Entry Link で表・列と関連付けます。Data Agent の `glossaryTerms` には重複登録しません。
 
 用語集の `description` には対象業務と主要指標の集計基準を記載します。用語集ごとに `categories`、`terms`、`entryLinks` を定義します。
 
@@ -152,9 +154,11 @@ Knowledge Catalog 向けの業務規則を OKF v0.3 で管理します。各事�
 
 `sources` は DDL と用語集のリポジトリ内での所在を示します。`author` の `git-author:<コミットハッシュ>` はその版の Git 著者への参照です。`last_modified` はその出典を最後に変更したコミットの日時です。再取得時は本文と内部リンクに加え、これらの項目を YAML の値として照合します。
 
-[Context Set の配備処理](knowledge_catalog/knowledge/deploy.py) は `@google-cloud/kcmd`（確認版 0.2.6）と PyYAML を使います。Node.js と npm を用意し、`kcmd` を PATH に追加してください。用語集と同じ事業別の環境変数で対象プロジェクトを選び、`us-central1` の公開内容を一時ディレクトリに取得します。同期状態やプロジェクト ID を含む設定はリポジトリに保存しません。
+[Context Set の配備処理](knowledge_catalog/knowledge/deploy.py) は `@google-cloud/kcmd`（確認版 0.2.6）と PyYAML を使います。Node.js 22.12.0 以上と npm を用意し、`kcmd` を PATH に追加してください。用語集と同じ事業別の環境変数で対象プロジェクトを選び、`us-central1` の公開内容を一時ディレクトリに取得します。同期状態やプロジェクト ID を含む設定はリポジトリに保存しません。
 
-`check-context-set` は `kcmd init --pull` で既存の Entry Group を取得し、原稿にない公開ページやリンクがあれば停止します。続いて `kcmd push --dry-run` で差分を確認します。DDL や用語集のパスを移動した場合も、各事業の 3 ページの `sources` を更新して差分を確認してください。
+初回は [kcmd の手順](https://docs.cloud.google.com/knowledge-catalog/docs/curate-context-sets-data-agent-kit)に従い、通常の Entry Group を手動で作らず、公開時の `kcmd push` で `context-set` 型を作成します。
+
+`check-context-set` は `kcmd init --pull` で配備先の状態を取得し、原稿にない公開ページやリンクがあれば停止します。続いて `kcmd push --dry-run` で差分を確認します。DDL や用語集のパスを移動した場合も、各事業の 3 ページの `sources` を更新して差分を確認してください。
 
 ```bash
 npm install --global @google-cloud/kcmd@0.2.6
@@ -164,67 +168,32 @@ make check-context-set TARGET=ec
 
 公開する場合だけ `make deploy-context-set TARGET=moving` または `make deploy-context-set TARGET=ec` を実行します。検査後に公開し、再取得した本文、メタデータ、親子関係と内部リンクを照合します。
 
-### 7. 事業横断アプリのローカル起動
-
-Model Armor や行動ログを使う場合は先にこの節の設定を済ませてください。起動時は分析用の ADC とハブの `GOOGLE_CLOUD_PROJECT` を指定し、[ADK アプリ](src/cross_business_ontology_agent/agent.py) を起動します。Root と DataAnalyst は `gemini-3.5-flash` を使います。Make はモデルの `GOOGLE_CLOUD_LOCATION` を `global` に設定します。
-
-```bash
-export GOOGLE_GENAI_USE_ENTERPRISE=true
-make web
-```
-
-[ADK Dev UI](http://127.0.0.1:8000/dev-ui/) で `cross_business_ontology_agent` を開きます。[adk web](https://adk.dev/api-reference/cli/) はローカル開発専用です。
-
-- [Root](src/cross_business_ontology_agent/agents/root.py) は定義の業務概要を使って対象範囲を判定し、分析を DataAnalyst に引き継ぎます。
-- [DataAnalyst](src/cross_business_ontology_agent/agents/data_analyst.py) は現在、接続情報なしで初期化されます。データ取得ツールは登録されず、分析依頼には接続未確認の旨を返します。クラウドの配備や環境変数の設定だけでは分析を開始できません。
-- 接続情報を渡す場合は、取得した Skill の名前と版 ID の組が `SKILL_REVISIONS` と一致し、本文が空でなくスクリプトを含まないことを確認します。取得元と内容の照合は接続情報を渡す側の責務です。
-- [許可リスト](src/cross_business_ontology_agent/guards/data_agent_allowlist.py) と配備先・Registry の Data Agent 名を照合し、単独事業は専用、両事業は横断用を選びます。データ取得には `ask_data_agent` だけを使い、許可外の指定とセッション内の別認証情報を拒否します。
-
-#### Model Armor と行動ログ（任意）
-
-[Model Armor の配備処理](model_armor/deploy.py) は ADC を使い、`MODEL_ARMOR_LOCATION`（既定 `us-central1`）の [テンプレート](https://docs.cloud.google.com/model-armor/manage-templates) を作成・更新します。`MODEL_ARMOR_DEFINITIONS` は空白区切りで、省略時は全定義が対象です。[ec_analytics.json](model_armor/definitions/ec_analytics.json) のテンプレート ID は `ec-analytics` です。既存テンプレートでは `filterConfig` と `templateMetadata` を更新するため、配備先を確認してください。
-
-```bash
-make deploy-model-armor MODEL_ARMOR_DEFINITIONS=ec_analytics
-export MODEL_ARMOR_TEMPLATE=ec-analytics
-```
-
-[プラグイン](src/cross_business_ontology_agent/plugins/model_armor.py) は `MODEL_ARMOR_TEMPLATE` 設定時だけモデルへの入力と応答を検査します。検査の通信に失敗した場合は既定で処理を止めます。`MODEL_ARMOR_FAIL_CLOSED=false` で通信失敗時も処理を継続します。
-
-[行動ログ](src/cross_business_ontology_agent/plugins/bigquery_analytics.py) は `AGENT_ANALYTICS_DATASET` を設定した場合だけ有効です。ログの内容と閲覧権限を確認し、記録する場合に限り、配備用の権限で保存先を用意してからアプリを起動します。
-
-```bash
-export AGENT_ANALYTICS_DATASET=cross_business_ontology_agent_logs
-export AGENT_ANALYTICS_LOCATION=us-central1
-make deploy-analytics-dataset
-```
-
-- 作成先は `PROJECT_ID`、`GOOGLE_CLOUD_PROJECT`、gcloud の設定の順で決まります。`ANALYTICS_DATASET` と `ANALYTICS_LOCATION` は作成時だけの上書きです。省略時は上記の環境変数を使い、未設定なら例と同じ値を使います。[bq mk --force](https://docs.cloud.google.com/bigquery/docs/reference/bq-cli-reference) は同名の既存データセットを維持します。
-- アプリは `GOOGLE_CLOUD_PROJECT` または ADC のプロジェクトを使います。作成先と揃えてください。表名は `AGENT_ANALYTICS_TABLE`（既定 `agent_events`）、厳密に 1 回の配信は `AGENT_ANALYTICS_EXACTLY_ONCE`（既定は無効）で設定します。
-
-### 8. ハブへの分析 Skill の登録・照合・更新
+### 7. ハブへの分析 Skill の登録・照合・更新
 
 [原稿](agent_registry/definitions/) は [kurashi-works-analysis](agent_registry/definitions/kurashi-works-analysis/SKILL.md)、[analysis-workflow](agent_registry/definitions/analysis-workflow/SKILL.md)、[metric-interpretation](agent_registry/definitions/metric-interpretation/SKILL.md)、[response-format](agent_registry/definitions/response-format/SKILL.md) の 4 件です。アプリには原稿を同梱しません。
 
 [配備処理](agent_registry/deploy.py) は [公式の形式](https://docs.cloud.google.com/agent-registry/register-skills) に従い、`SKILL.md` と任意の `references/*.md` を一時 ZIP にまとめます。ディレクトリ名と `name` は同一、ZIP は 1,000,000 バイト以下です。認証済みの gcloud と `GOOGLE_CLOUD_PROJECT` を使い、`SKILL_LOCATION` の既定は `global` です。
 
-`SKILL_DEFINITIONS` は必須で、対象名を空白で区切ります。`SKILL_REVISIONS` は `Skill名=版ID` の空白区切りで、Makefile に既定の 4 件があります。別環境ではその環境の固定版を指定してください。
+`SKILL_DEFINITIONS` は配備時に必須で、対象名を空白で区切ります。アプリと評価には `SKILL_REVISIONS`（`Skill名=版ID`）と `SKILL_SHA256`（`Skill名=配備元ZIPのSHA-256`）を同じ名前の組で指定します。どちらも空白区切りで、Makefile に既定の 4 件があります。別環境ではその環境の固定版を指定してください。
 
 ```bash
-# 登録済みの Skill と原稿を照合
+# 新しい環境で 4 件とも未登録の場合だけ実行
+make deploy-analysis-skill SKILL_REVISIONS= SKILL_DEFINITIONS="kurashi-works-analysis analysis-workflow metric-interpretation response-format"
+
+# 返された版 ID を SKILL_REVISIONS に設定してから照合
 make deploy-analysis-skill SKILL_DEFINITIONS="kurashi-works-analysis analysis-workflow metric-interpretation response-format"
 
 # 原稿を変更し、新版を追加する場合
 make update-analysis-skill SKILL_DEFINITIONS=analysis-workflow
 ```
 
-- **初回登録**　固定版のない名前で `deploy-analysis-skill` を実行すると、[skills create](https://docs.cloud.google.com/sdk/gcloud/reference/agent-registry/skills/create) でブロッキングスキャンを有効にして新規作成します。新しい環境で未登録を確認した場合に限り、例として `make deploy-analysis-skill SKILL_REVISIONS= SKILL_DEFINITIONS=analysis-workflow` を使います。
+- **初回登録**　固定版のない名前で `deploy-analysis-skill` を実行すると、[skills create](https://docs.cloud.google.com/sdk/gcloud/reference/agent-registry/skills/create) でブロッキングスキャンを有効にして新規作成します。登録済みの環境では `SKILL_REVISIONS` を空にしないでください。
 - **照合**　固定版がある場合は `private-<Skill名>` の既定版・有効状態・スキャン設定を確認し、全版から ZIP の [sha256Hash](https://docs.cloud.google.com/agent-registry/reference/rest/v1/projects.locations.skills.revisions) が一致する版を探します。有効かつスキャン成功・指摘なしの版を再利用します。一致する版がなければ通常の配備は停止します。
 - **更新**　固定版を指定した `update-analysis-skill` で、一致する版がないときだけ [revisions create](https://docs.cloud.google.com/sdk/gcloud/reference/agent-registry/skills/revisions/create) を実行します。既定版は切り替えません。
 
-返された版 ID は既定版と異なる場合があります。新規作成後はスキャン結果を確認し、更新時は承認後に [既定版を切り替え](https://docs.cloud.google.com/agent-registry/manage-skills)、確認した既定版に `SKILL_REVISIONS` を揃えます。配備後は分析用 ADC で固定版を別途取得し、本文と参照資料を原稿および ADK の読み込み結果と照合してください。
+返された版 ID は既定版と異なる場合があります。新規作成後はスキャン結果を確認し、更新時は承認後に [既定版を切り替え](https://docs.cloud.google.com/agent-registry/manage-skills)、確認した既定版に `SKILL_REVISIONS` を揃えます。配備元の `build_archive` で作成した ZIP の SHA-256 を `SKILL_SHA256` に設定し、アプリを再起動してください。分析用 ADC で[固定版を取得](https://docs.cloud.google.com/agent-registry/reference/rest/v1/projects.locations.skills.revisions/get)し、本文と参照資料を原稿および ADK の読み込み結果と照合します。
 
-### 9. Phase 0 の Data Agent の配備と接続先の確認
+### 8. Phase 0 の Data Agent の配備と接続先の確認
 
 [定義ディレクトリ](data_agents/definitions/) に Data Agent ごとに JSON を置きます。[配備処理](data_agents/deploy.py) はファイル名から拡張子を除いた部分を ID に、アプリは `description` を業務概要に使います。`publishedContext` の `systemInstruction` に応答規則と表の粒度、`datasourceReferences` に許可する表と Graph、`options.datasource.bigQueryMaxBilledBytes` に課金対象バイト数の上限（10 GiB）を指定しています。
 
@@ -252,21 +221,120 @@ Data Agent の配備コマンドには Registry の登録・照合処理は含�
 
 1. Data Agent の公開設定と参照先の表・Graph を定義と照合し、Knowledge Catalog MCP の接続先を確認します。Registry の Service と Agent を確認し、権限不足や片方だけが存在する場合は登録を止めます。
 2. 対象 Service・Agent がともに未登録の場合のみ、ハブの global に Data Agent ID と同名の [Service](https://docs.cloud.google.com/agent-registry/manual-registration) を作成します。`NO_SPEC` と `HTTP_JSON` を使い、個別 Data Agent の取得 URL を 1 件だけ指定します。既存登録は上書きしません。Google 管理の MCP は自動同期されるため手動登録しません。
-3. 作成後や応答が途切れた場合は、Service の `registryResource` が指す Agent と、MCP の識別子・接続先を確認します。反映待ちの間は参照専用検査だけを再実行します。
+3. 作成後や応答が途切れた場合は、Service の `registryResource` が指す Agent と相互参照、個別 URL の重複、MCP の識別子と接続先を確認します。反映待ちの間は参照専用検査だけを再実行します。
 4. 同じ URL で公開設定だけを変更した場合は配備定義と公開設定を再照合します。接続先変更時は対象 Service と変更前の値を取得し、合意済みの変更内容と照合した上で、配備者が [Service の PATCH](https://docs.cloud.google.com/agent-registry/reference/rest/v1/projects.locations.services/patch) で `updateMask=interfaces` を指定し、変更後の個別 URL と `HTTP_JSON` を含む 1 件に置き換えます。変更対象以外に差分があれば停止します。処理完了後に変更後の配備定義で手順 3 を再実行します。MCP の自動同期後も同じ検査を行い、不一致の間は利用しません。
 
-ADK は個別 URL で Data Agent を確認し、親の `:chat` に同じリソース名を渡します。Registry の照合は実際の会話や業務データ取得を検査するものではありません。
+起動時は配備定義の ID で [Service を個別取得](https://docs.cloud.google.com/agent-registry/reference/rest/v1/projects.locations.services/get)し、接続先と `HTTP_JSON` を照合します。Data Agent 本体は名前と `publishedContext`（指示文、表、Graph、課金上限を含む）を照合します。Service と Agent の相互参照、別 ID との URL 重複、表示名・説明は配備時の確認項目です。
+
+[Registry の MCP 検索](https://docs.cloud.google.com/agent-registry/reference/rest/v1/projects.locations.mcpServers/list)はハブの Knowledge Catalog の `mcp_server_id` で絞ります。[公式 URL](https://docs.cloud.google.com/knowledge-catalog/docs/use-remote-mcp) と `JSONRPC` を照合し、登録内容と実サーバーの両方で読み取り専用の `lookup_entry` を確認します。
 
 #### Phase 0 の分析用 IAM
 
-配備用 ADC と分析専用サービスアカウントを分けます。配備者への Service Account Token Creator は対象アカウント単体に限定します。分析用にはハブで BigQuery Job User、Service Usage Consumer、MCP Tool User と、Skill・SkillRevision を除く条件付き Agent Registry API Viewer を使用します。対象 Skill 単体には [Agent Registry API Viewer](https://docs.cloud.google.com/iam/docs/roles-permissions/agentregistry)、対象 Data Agent 単体には [Gemini Data Analytics Data Agent User](https://docs.cloud.google.com/iam/docs/roles-permissions/geminidataanalytics) を付与します。
+配備者が分析用 SA（`kurashi-works-analyst`）を偽装する場合、配備者に `roles/iam.serviceAccountTokenCreator` をその SA 単体で付与します。分析用 SA には次の既定ロールを付与します。
 
-各事業では対象の Entry Group に Dataplex Content User、データセットに BigQuery Metadata Viewer、許可した各表に BigQuery Data Viewer を付与します。MCP の projectId と課金先にはハブ、entry には各事業の対象を指定します。横断用での確認結果を専用 2 件や追加の Skill 3 件には適用せず、分析主体で個別に疎通を確認してください。Web UI と評価への組み込みは未完了です。
+| 用途 | 分析用 SA のロール | 付与範囲 |
+|---|---|---|
+| クエリ実行・API 利用・MCP | `roles/bigquery.jobUser`、`roles/serviceusage.serviceUsageConsumer`、`roles/mcp.toolUser` | ハブプロジェクト |
+| Gemini 推論 | [`roles/aiplatform.expressUser`](https://docs.cloud.google.com/iam/docs/roles-permissions/aiplatform) | ハブプロジェクト。`aiplatform.endpoints.predict` のほか、Vertex AI のデータセットやセッションの作成・削除権限も含む |
+| Model Armor の入力・応答検査 | [`roles/modelarmor.user`](https://docs.cloud.google.com/iam/docs/roles-permissions/modelarmor) | 検証環境ではハブプロジェクト全体に条件なし・期限なし。旧 EC のテンプレートと Callout も利用可能 |
+| Agent Registry | [`roles/agentregistry.viewer`](https://docs.cloud.google.com/iam/docs/roles-permissions/agentregistry) | ハブでは Skill と SkillRevision を除く条件付き。対象 Skill 4 件には個別付与 |
+| Data Agent | [`roles/geminidataanalytics.dataAgentUser`](https://docs.cloud.google.com/iam/docs/roles-permissions/geminidataanalytics) | 家電 EC・引越し・横断の 3 件に個別付与 |
+| Context Set | `roles/dataplex.contentUser` | 各事業の対象 Entry Group |
+| 用語集の参照 | [`roles/dataplex.catalogViewer`](https://docs.cloud.google.com/iam/docs/roles-permissions/dataplex) | 家電 EC・引越しの用語集 2 件に個別付与。用語集の IAM 閲覧と変更リクエストも可能 |
+| メタデータ参照 | `roles/bigquery.metadataViewer` | 各事業の対象データセット |
+| データ参照 | `roles/bigquery.dataViewer` | 家電 EC 9 表・引越し 10 表に個別付与 |
+| 行動ログ（任意） | `roles/bigquery.dataEditor` | ハブのログ専用表のみ |
+
+MCP の `projectId` と課金先にはハブ、`entry` には各事業の対象を指定します。
+
+付与後は分析専用アカウントで家電 EC・引越し・横断の Data Agent 3 件に個別に接続し、Skill 4 件の固定版と本文・参照資料を照合します。対象外の Data Agent やハブの会員表を参照できないことも確認します。ADK Runner で 3 経路を検証済みです。Web UI と評価の各 1 件では、テスト用に分析専用アカウントの短期認証を ADC として渡し、Gemini、Registry、MCP、Data Agent の各リクエストで実行主体の一致を確認しました。
+
+### 9. 事業横断アプリのローカル起動
+
+手順 7・8 の Skill と Data Agent の配備、Registry の登録、分析用 SA への権限付与を先に済ませます。分析には、手順 3 で作成した 19 表への合成データ投入も必要です。
+
+#### Model Armor と行動ログ
+
+[Model Armor の配備処理](model_armor/deploy.py) は配備者の ADC を使い、`MODEL_ARMOR_LOCATION`（既定 `us-central1`）の [テンプレート](https://docs.cloud.google.com/model-armor/manage-templates) を取得・作成・更新します。配備者にはハブでこれらの権限を含む [Model Armor Editor（`roles/modelarmor.editor`）](https://docs.cloud.google.com/iam/docs/roles-permissions/modelarmor) などが必要です。ハブの[横断用定義](model_armor/definitions/kurashi-works-analysis.json)は[入力・応答のログ記録](https://docs.cloud.google.com/model-armor/configure-logging)を無効にしています。配備用のシェルで対象を指定します。
+
+```bash
+make deploy-model-armor MODEL_ARMOR_DEFINITIONS=kurashi-works-analysis
+```
+
+分析用 SA には[ハブの Model Armor User（`roles/modelarmor.user`）](#phase-0-の分析用-iam) を付与します。分析用のシェルで `export MODEL_ARMOR_TEMPLATE=kurashi-works-analysis` を設定し、通常文の通過とテスト用カード番号の遮断を確認してください。本評価では全条件で Model Armor を有効にします。
+
+[プラグイン](src/cross_business_ontology_agent/plugins/model_armor.py) は `MODEL_ARMOR_TEMPLATE` 設定時に入力と生成完了後の応答を検査し、[総合判定](https://docs.cloud.google.com/model-armor/reference/rest/v1/SanitizationResult) が `MATCH_FOUND` なら遮断します。通信失敗や検査の一部失敗、判定の欠落時は既定で処理を止めます。`MODEL_ARMOR_FAIL_CLOSED=false` を指定すると検査失敗時も処理を継続します。
+
+[行動ログ](src/cross_business_ontology_agent/plugins/bigquery_analytics.py) は `AGENT_ANALYTICS_DATASET` を設定した場合だけ有効です。ログの内容と閲覧権限を確認し、記録する場合に限り、配備用の権限で保存先を用意してからアプリを起動します。
+
+[ADK のログ設定](https://adk.dev/integrations/bigquery-agent-analytics/)で実行・エージェント・ツールの開始と完了、モデルへのリクエスト発生を記録します。本文・添付内容・属性の列を除外し、応答や例外のメッセージを含むイベントは保存しません。利用者 ID とセッション ID には個人情報や認証情報を含めないでください。専用表を使い、プロジェクトから継承する閲覧権限も確認してください。
+
+```bash
+export AGENT_ANALYTICS_DATASET=cross_business_ontology_agent_logs
+export AGENT_ANALYTICS_LOCATION=us-central1
+make deploy-analytics-dataset
+```
+
+専用表だけに書き込み権限を付与する場合、配備者が先に ADK のプラグインを初期化して空の表を作ります。次の操作はハブの `GOOGLE_CLOUD_PROJECT` と上記の環境変数を指定した配備用シェルで実行します。
+
+```bash
+uv run --locked python - <<'PY'
+import asyncio
+from runpy import run_path
+
+build = run_path("src/cross_business_ontology_agent/plugins/bigquery_analytics.py")["build_bigquery_analytics_plugin"]
+
+async def main():
+    async with build():
+        pass
+
+asyncio.run(main())
+PY
+```
+
+表の作成と `content`、`content_parts`、`attributes` の 3 列がないことを確認し、分析用 SA に[表単位の BigQuery Data Editor](https://docs.cloud.google.com/bigquery/docs/control-access-to-resources-iam) を付与します。このロールには読み取り・削除も含まれます。分析用シェルにも同じ `AGENT_ANALYTICS_DATASET` と `AGENT_ANALYTICS_LOCATION` を設定します。
+
+- 作成先は `PROJECT_ID`、`GOOGLE_CLOUD_PROJECT`、gcloud の設定の順で決まります。`ANALYTICS_DATASET` と `ANALYTICS_LOCATION` は作成時だけの上書きです。省略時は上記の環境変数を使い、未設定なら例と同じ値を使います。[bq mk --force](https://docs.cloud.google.com/bigquery/docs/reference/bq-cli-reference) は同名の既存データセットを維持します。
+- アプリは `GOOGLE_CLOUD_PROJECT` または ADC のプロジェクトを使います。作成先と揃えてください。表名は `AGENT_ANALYTICS_TABLE`（既定 `agent_events`）、厳密に 1 回の配信は `AGENT_ANALYTICS_EXACTLY_ONCE`（既定は無効）で設定します。
+
+#### 分析用シェルでの起動
+
+分析用シェルでも手順 2 の `GOOGLE_CLOUD_PROJECT`、`MOVING_PROJECT_ID`、`EC_PROJECT_ID` を設定します。分析用 ADC で[ADK アプリ](src/cross_business_ontology_agent/agent.py) を起動します。Root と DataAnalyst は `gemini-3.5-flash` を使います。Make はモデルの `GOOGLE_CLOUD_LOCATION` を `global` に設定します。
+
+```bash
+# 配備用 ADC を維持するため、分析用の別シェルで設定する
+export CLOUDSDK_CONFIG="$HOME/.config/gcloud-kurashi-analyst"
+unset GOOGLE_APPLICATION_CREDENTIALS
+# 初回または再認証時のみ
+gcloud auth application-default login \
+  --impersonate-service-account="kurashi-works-analyst@${GOOGLE_CLOUD_PROJECT}.iam.gserviceaccount.com"
+make web
+```
+
+`make web` と `make eval` は同じ[分析用 ADC](https://docs.cloud.google.com/docs/authentication/set-up-adc-local-dev-environment) を使います。Make はモデルの API キーと接続先の上書きを引き継がず、ADK の dotenv 読み込みを無効にします。[DataAnalyst](src/cross_business_ontology_agent/agents/data_analyst.py) の初期化時に ADC のサービスアカウント名がハブの分析用 SA と一致しなければ、アプリの読み込みを停止します。
+
+[ADK Dev UI](http://127.0.0.1:8000/dev-ui/) で `cross_business_ontology_agent` を開きます。[adk web](https://adk.dev/api-reference/cli/) はローカル開発専用です。
+
+- [Root](src/cross_business_ontology_agent/agents/root.py) は定義の業務概要を使って対象範囲を判定し、分析を DataAnalyst に引き継ぎます。
+- 意思決定を求められた場合、DataAnalyst は判断時点で得られる複数のデータに基づき、選択肢を 2 案以上示します。各案の数値根拠・前提と分析の限界を説明し、最終判断を人に委ねるよう全 Phase の[共通プロンプト](src/cross_business_ontology_agent/prompts.py)で指示します。
+- [DataAnalyst](src/cross_business_ontology_agent/agents/data_analyst.py) は初期化時に `SKILL_REVISIONS` で指定した [固定版](src/cross_business_ontology_agent/agents/registry_skills.py) のメタデータと ZIP を取得します。版の ID・有効状態・スキャン結果・配備元とのハッシュ一致を確認し、全件揃ってから `list_skills`、`load_skill`、`load_skill_resource` を登録します。既定版の確認は配備時に行います。失敗時は分析を停止します。
+- [接続先の解決](src/cross_business_ontology_agent/agents/registry_endpoints.py) には 3 つの異なるプロジェクト ID を使います。事業別 ID が両方とも未設定なら Skill のみ確認できます。片方だけ指定した場合や、接続先が一意に決まらない場合は分析を停止します。
+- `load_skill` が成功したターンで、`load_context_set` が [MCP の lookup_entry](https://docs.cloud.google.com/knowledge-catalog/docs/reference/mcp/tools_list/lookup_entry) を呼びます。専用 Agent には対象事業の 3 ページ、横断用には引越し・家電 EC の順で 6 ページを取得します。モデルにはページやプロジェクトの指定を許可しません。
+- [本文と順序の照合](src/cross_business_ontology_agent/agents/context_set.py) には Makefile の `MOVING_CONTEXT_SET`、`EC_CONTEXT_SET` と各事業の `MOVING_CONTEXT_SHA256`、`EC_CONTEXT_SHA256` を使います。各ページの本文を UTF-8 でハッシュ化し、セット ID・ページ ID・本文の SHA-256 の 3 要素からなる配列を取得順に並べます。その配列全体を空白・末尾改行なしの JSON にして SHA-256 を計算します。公開版を変更したら照合値を更新し、アプリを再起動してください。
+- `ask_data_agent` の送信直前に同一ターン・同一 Agent の確認済み本文を自動添付します。取得や照合に失敗した場合は分析を停止します。
+- [許可リスト](src/cross_business_ontology_agent/guards/data_agent_allowlist.py) と配備先・Registry の Data Agent 名を照合し、単独事業は専用、両事業は横断用を選びます。データ取得には `ask_data_agent` だけを使い、許可外の指定とセッション内の別認証情報を拒否します。
 
 ### 10. ローカル評価
 
-`make eval` は [評価セット](eval/evalsets/) と同名の [設定](eval/configs/) を使い、`normal`、`abnormal_pii`、`abnormal_injection`、`scenario_quality`、`scenario_conversation` の順に、従来の EC 用 5 セット（計 8 ケース）を実行します。[独自指標](eval/metrics.py) の Skill 名は `SKILL_REVISIONS` から取得します。評価時だけ `ADK_DISABLE_CONTEXT_CACHE=1` を設定し、ADK コマンドが異常終了した場合は以降の処理を止めます。
+`make eval` の既定は `development` です。引越しの関東支店と家電 EC の冷蔵庫の 2 件を実行するには、`eval/evalsets/development.json`、`eval/configs/development.json` と対応する `eval/metrics.py` が必要です。38 問の本評価とは分けます。数値の照合は出現確認に限られるため、指標との対応や余分な数値は回答と取得結果で確認します。
 
-モデルを呼び出すため、分析用 ADC とモデルの設定が必要です。PII 検査など Model Armor のブロックを期待するケースでは `MODEL_ARMOR_TEMPLATE` も設定します。現状は分析への接続が未完了で、データ取得を前提にしたケースは検証できません。
+```bash
+make eval
+make eval EVAL_SETS=development EVAL_STORAGE_URI="file://$PWD/.adk/phase0"
+```
 
-結果は `src/cross_business_ontology_agent/.adk/eval_history/` に保存されます。任意の保存先に同期する場合は、内容と公開範囲を確認し、`<bucket>` を保存先のバケット名に置き換えてから `make eval EVAL_STORAGE_URI="gs://<bucket>"` を実行します。全コマンドが正常終了した後に [gcloud storage rsync](https://docs.cloud.google.com/sdk/gcloud/reference/storage/rsync) で履歴ディレクトリを 指定バケットの `evals/` に同期します。
+`EVAL_SETS` には [評価セット](eval/evalsets/) と [設定](eval/configs/) に共通するファイル名を拡張子なしで空白区切りで指定します。旧 EC 用の `normal`、`abnormal_pii`、`abnormal_injection`、`scenario_quality`、`scenario_conversation` は明示した場合だけ実行します。[独自指標](eval/metrics.py) の Skill 名は `SKILL_REVISIONS` から取得します。評価時だけ `ADK_DISABLE_CONTEXT_CACHE=1` を設定します。
+
+モデルを呼び出すため、分析用 ADC とモデルの設定が必要です。本評価の全条件と、開発時に遮断を確認するケースでは [Model Armor](#model-armor-と行動ログ) の `MODEL_ARMOR_TEMPLATE` も設定します。開発用 2 件の実行には両事業のプロジェクト ID と合成データが必要です。評価でも MCP と Data Agent への実リクエストが発生します。
+
+[ADK CLI](https://adk.dev/api-reference/cli/) が実行ごとに結果を保存します。既定は `src/cross_business_ontology_agent/.adk/eval_history/` です。`EVAL_STORAGE_URI=file:///絶対パス` を指定すると、その下の `cross_business_ontology_agent/.adk/eval_history/` に保存します。`gs://<bucket>` を指定すると分析用 ADC でバケット内の `cross_business_ontology_agent/evals/eval_history/` に直接書き込みます。過去の結果は同期しません。評価履歴には質問、回答、SQL、接続先が含まれるため、保存先の閲覧範囲を事前に確認してください。

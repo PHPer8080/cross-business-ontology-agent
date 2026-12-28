@@ -13,11 +13,26 @@ GRAPH_COMPILER := $(UV) run --no-project --python 3.12 --with 'bigquery-agent-an
 export ADK_SUPPRESS_EXPERIMENTAL_FEATURE_WARNINGS := 1
 export PYTHONWARNINGS := ignore::UserWarning:google.adk.dependencies.vertexai
 export GOOGLE_CLOUD_LOCATION := global
+web eval: export GOOGLE_GENAI_USE_ENTERPRISE := true
+web eval: export ADK_DISABLE_LOAD_DOTENV := 1
+web eval: override ANALYST_SERVICE_ACCOUNT := kurashi-works-analyst@$(GOOGLE_CLOUD_PROJECT).iam.gserviceaccount.com
+export ANALYST_SERVICE_ACCOUNT
+web eval: override ADK := env -u GOOGLE_API_KEY -u GEMINI_API_KEY -u GOOGLE_VERTEX_BASE_URL -u GOOGLE_GEMINI_BASE_URL $(ADK)
 # 配備先で確認した既定版を固定する。新規プロジェクトの初回登録は SKILL_REVISIONS= で実行する。
 export SKILL_REVISIONS ?= kurashi-works-analysis=rev-caa56dc1-c5c6-4658-9ea9-13d8f0599847 \
 	analysis-workflow=rev-55ad4cb6-34d3-44b8-a122-ec10b409553c \
 	metric-interpretation=rev-99292d6a-450d-4261-8f67-52e1b4cf0101 \
 	response-format=rev-890a8fe3-9a20-4657-9460-dab8159bd790
+# Registry の応答とは独立に、承認した配備元 ZIP と照合する。
+export SKILL_SHA256 ?= kurashi-works-analysis=b6e91ded4a14572eae40a55ad88d4d50ea57829ec82b3258f5be5480720dd029 \
+	analysis-workflow=1df5e371fe968accb329f59c337220e9e2a255218ef5dc22948528ad9efb774f \
+	metric-interpretation=7df17c35e2dd9d1138417a14e4560b34473ed8994f6c0b336dff786ca073c080 \
+	response-format=33c08047bf0bcd2b842e69a9e5b4e3f482394d119f764a30b7108983ac201c5b
+# 公開した Context Set の ID とページ順・本文を含む照合値。
+export MOVING_CONTEXT_SET ?= kurashi-works-moving-spoke
+export MOVING_CONTEXT_SHA256 ?= 5da1ba4dfef8c7f0804191fd4ebefa5a17f3a28e4af9acee2f03b2b15692446c
+export EC_CONTEXT_SET ?= kurashi-works-ec-spoke
+export EC_CONTEXT_SHA256 ?= f93dfcba5dad878457fdc121a4d73ed2a44769b82e75e7f64750ca1227c75810
 
 # アプリのログ記録は AGENT_ANALYTICS_DATASET が設定された場合だけ有効にする。
 PROJECT_ID ?= $(GOOGLE_CLOUD_PROJECT)
@@ -86,17 +101,20 @@ deploy-analytics-dataset:  ## 行動ログ用の BigQuery データセットを�
 	bq --project_id="$$project" --location="$(ANALYTICS_LOCATION)" mk --dataset --force \
 	  --description="ADK エージェントの行動ログ" "$$project:$(ANALYTICS_DATASET)"
 
-web:  ## ADK Dev UI をローカル起動 (分析データ取得は未接続)
+web:  ## ADK Dev UI をローカル起動 (分析用 ADC、ハブ・両事業の ID を使用)
 	$(ADK) web --host 127.0.0.1 --port 8000 $(APP_DIR)
 
 # キャッシュ適用時は system_instruction が空になり、評価時に AgentDetails を組み立てられない。
 eval: export ADK_DISABLE_CONTEXT_CACHE := 1
-eval:  ## 従来の EC 評価 5 セットを実行 (EVAL_STORAGE_URI 指定時は結果を同期)
-	@for name in normal abnormal_pii abnormal_injection scenario_quality scenario_conversation; do \
+eval: export ADK_EVAL_STORAGE_URI := $(EVAL_STORAGE_URI)
+export EVAL_SETS ?= development
+eval: $(foreach name,$(EVAL_SETS),eval/evalsets/$(name).json eval/configs/$(name).json)
+eval:  ## EVAL_SETS で評価セットを選択 (既定 development、保存先 EVAL_STORAGE_URI)
+	@set -ef; : "$${EVAL_SETS:?評価セットを指定してください}"; \
+	case "$$ADK_EVAL_STORAGE_URI" in gs://*/*) echo "gs:// にはバケット名のみ指定してください" >&2; exit 1;; esac; \
+	case "$$EVAL_SETS" in *[!a-zA-Z0-9_\ -]*) echo "評価セット名が不正です" >&2; exit 1;; esac; \
+	for name in $$EVAL_SETS; do \
 		echo "--- $$name ---"; \
 		$(ADK) eval $(APP_DIR) eval/evalsets/$$name.json \
-		  --config_file_path eval/configs/$$name.json || exit 1; \
+		  --config_file_path eval/configs/$$name.json; \
 	done
-ifneq ($(strip $(EVAL_STORAGE_URI)),)
-	gcloud storage rsync $(APP_DIR)/.adk/eval_history "$${EVAL_STORAGE_URI%/}/evals"
-endif
