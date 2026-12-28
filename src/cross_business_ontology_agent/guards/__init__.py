@@ -1,4 +1,4 @@
-from .data_agent_allowlist import DATA_AGENT_SUMMARY, build_data_agent_guard, confirmed_name
+from .data_agent_allowlist import DATA_AGENT_SUMMARY, build_data_agent_guard, confirmed_agents
 from .destructive_sql import block_destructive_sql_intent
 from .root import build_root_guard
 
@@ -7,5 +7,5 @@ __all__ = [
     "block_destructive_sql_intent",
     "build_data_agent_guard",
     "build_root_guard",
-    "confirmed_name",
+    "confirmed_agents",
 ]

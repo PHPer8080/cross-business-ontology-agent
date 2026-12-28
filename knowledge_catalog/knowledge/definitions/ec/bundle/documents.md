@@ -11,7 +11,7 @@ verified:
     at: "2026-12-28T01:42:20+09:00"
 sources:
   - id: ddl
-    resource: "リポジトリ内の bigquery/definitions/ec/kurashi_works_ec.sql"
+    resource: "リポジトリ内の bigquery/table/definitions/ec/kurashi_works_ec.sql"
     author: "git-author:891939a9d76519c3c93c19b8109b9f6fe999aeab"
     last_modified: "2026-12-26T22:48:03+09:00"
   - id: glossary

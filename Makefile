@@ -1,70 +1,102 @@
-.PHONY: help web eval deploy-data-agent deploy-model-armor deploy-analytics-dataset deploy-bigquery
-.PHONY: check-knowledge-catalog deploy-knowledge-catalog check-analysis-skill deploy-analysis-skill
+.PHONY: help generate-test-data check-test-data check-regression fixture-sql
+.PHONY: check-bigquery deploy-bigquery compile-bigquery-graph check-bigquery-graph deploy-bigquery-graph
+.PHONY: check-knowledge-catalog deploy-knowledge-catalog check-context-set deploy-context-set
+.PHONY: deploy-analysis-skill update-analysis-skill deploy-data-agent
+.PHONY: deploy-model-armor deploy-analytics-dataset web eval
 
 UV     ?= uv
-ADK    ?= $(UV) run adk
-PYTHON ?= $(UV) run python
+PYTHON ?= $(UV) run --locked python
+ADK    ?= $(UV) run --locked adk
+APP_DIR := src/cross_business_ontology_agent
+GRAPH_COMPILER := $(UV) run --no-project --python 3.12 --with 'bigquery-agent-analytics[owl]==0.7.0' --with pyyaml python -m bigquery.graph.compile_graph
 
-# ADK 内部由来の実験的機能・非推奨の警告を抑止する
 export ADK_SUPPRESS_EXPERIMENTAL_FEATURE_WARNINGS := 1
 export PYTHONWARNINGS := ignore::UserWarning:google.adk.dependencies.vertexai
-
-# 使用モデルはリージョン限定のものがあるため、全モデルが揃う global に固定する。
-# ADK はシェルの env を .env より優先するため、.env ではなくここで上書きする
 export GOOGLE_CLOUD_LOCATION := global
+# 配備先で確認した既定版を固定する。新規プロジェクトの初回登録は SKILL_REVISIONS= で実行する。
+export SKILL_REVISIONS ?= kurashi-works-analysis=rev-caa56dc1-c5c6-4658-9ea9-13d8f0599847 \
+	analysis-workflow=rev-55ad4cb6-34d3-44b8-a122-ec10b409553c \
+	metric-interpretation=rev-99292d6a-450d-4261-8f67-52e1b4cf0101 \
+	response-format=rev-890a8fe3-9a20-4657-9460-dab8159bd790
 
-# 行動ログの保存先。GOOGLE_CLOUD_PROJECT 未設定なら gcloud config から解決する
-PROJECT_ID       ?= $(or $(GOOGLE_CLOUD_PROJECT),$(shell gcloud config get-value project 2>/dev/null))
-ANALYTICS_DATASET ?= cross_business_ontology_agent_logs
-ANALYTICS_LOCATION ?= us-central1
-
-# 評価結果の同期先 (gs://<bucket>)。ローカルに書き出した後で <bucket>/evals/ に同期する
-EVAL_STORAGE_URI ?=
+# アプリのログ記録は AGENT_ANALYTICS_DATASET が設定された場合だけ有効にする。
+PROJECT_ID ?= $(GOOGLE_CLOUD_PROJECT)
+ANALYTICS_DATASET ?= $(or $(AGENT_ANALYTICS_DATASET),cross_business_ontology_agent_logs)
+ANALYTICS_LOCATION ?= $(or $(AGENT_ANALYTICS_LOCATION),us-central1)
 
 help:  ## 利用可能なターゲットを表示
-	@awk 'BEGIN {FS = ":.*?## "} /^[a-zA-Z_-]+:.*?## / {printf "  \033[36m%-22s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
+	@awk 'BEGIN {FS = ":.*?## "} /^[a-zA-Z_-]+:.*?## / {printf "  \033[36m%-26s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
-web:  ## ADK Dev UI をローカル起動
-	$(UV) sync
-	$(ADK) web --host 127.0.0.1 --port 8000 src/cross_business_ontology_agent
+generate-test-data:  ## 合成データをメモリ上で生成して件数を表示
+	$(PYTHON) -m bigquery.test_data.generate
 
-deploy-bigquery:  ## 指定先の BigQuery データセットとテーブルを新規作成 (TARGET=ec、moving、hub)
-	$(PYTHON) bigquery/deploy.py --target "$$TARGET"
+check-test-data:  ## 生成データの全件検査と表ごとのハッシュ出力
+	$(PYTHON) -m bigquery.test_data.quality
 
-check-knowledge-catalog:  ## 用語集の配備先と定義を参照専用で検査 (TARGET=ec、moving、hub)
-	$(PYTHON) -m knowledge_catalog.deploy --target "$$TARGET"
+check-regression:  ## 集計ロジックを固定例 14 件で検算
+	$(PYTHON) -m bigquery.test_data.generate --regression
 
-deploy-knowledge-catalog:  ## 検査後に用語集・カテゴリ・用語・リンクの不足分を作成 (TARGET=ec、moving、hub)
-	$(PYTHON) -m knowledge_catalog.deploy --target "$$TARGET" --deploy
+fixture-sql:  ## 固定例の検算用 SQL を標準出力に表示
+	@$(PYTHON) -m bigquery.test_data.fixture_sql
 
-check-analysis-skill:  ## ハブの分析 Skill を Registry と ADK の両方から取得して照合
-	$(PYTHON) -m agent_registry.deploy --location "$$SKILL_LOCATION"
+check-bigquery:  ## データセットとテーブルの DDL を 1 文ずつ検証 (TARGET=ec、moving)
+	$(PYTHON) -m bigquery.table.deploy --target "$$TARGET" --dry-run
 
-deploy-analysis-skill:  ## 照合済みの外部 ZIP を未登録時のみ配備し、登録済みなら照合
-	$(PYTHON) -m agent_registry.deploy --location "$$SKILL_LOCATION" --deploy "$$SKILL_ZIP"
+deploy-bigquery:  ## 指定先の BigQuery データセットとテーブルを新規作成 (TARGET=ec、moving)
+	$(PYTHON) -m bigquery.table.deploy --target "$$TARGET"
 
-deploy-data-agent:  ## Conversational Analytics Data Agent をデプロイ (要 ADC)
-	$(UV) sync
-	$(PYTHON) data_agents/deploy.py
+compile-bigquery-graph:  ## ontology と Graph DDL をローカルで再生成 (TARGET=ec、moving)
+	$(GRAPH_COMPILER) --target "$$TARGET"
 
-deploy-model-armor:  ## Model Armor テンプレートをデプロイ (要 ADC)
-	$(UV) sync
-	$(PYTHON) model_armor/deploy.py
+check-bigquery-graph:  ## Graph の再生成結果と DDL を検証 (TARGET=ec、moving)
+	$(GRAPH_COMPILER) --target "$$TARGET" --check
+	$(PYTHON) -m bigquery.graph.deploy --target "$$TARGET" --dry-run
 
-eval:  ## ローカル評価を実行 (要 ADC, MODEL_ARMOR_TEMPLATE)
-	$(UV) sync
-	@# キャッシュ適用時は system_instruction が None になり AgentDetails を組み立てられない
-	$(eval export ADK_DISABLE_CONTEXT_CACHE := 1)
+deploy-bigquery-graph: check-bigquery-graph  ## 検証後に事業別 Graph だけを新規作成 (TARGET=ec、moving)
+	$(PYTHON) -m bigquery.graph.deploy --target "$$TARGET"
+
+check-knowledge-catalog:  ## 用語集の配備先と定義を参照専用で検査 (TARGET=ec、moving)
+	$(PYTHON) -m knowledge_catalog.glossary.deploy --target "$$TARGET"
+
+deploy-knowledge-catalog:  ## 検査後に用語集・カテゴリ・用語・リンクの不足分を作成 (TARGET=ec、moving)
+	$(PYTHON) -m knowledge_catalog.glossary.deploy --target "$$TARGET" --deploy
+
+check-context-set:  ## Context Set の公開差分を確認 (TARGET=ec、moving)
+	$(PYTHON) -m knowledge_catalog.knowledge.deploy --target "$$TARGET"
+
+deploy-context-set:  ## Context Set を公開し、再取得して照合 (TARGET=ec、moving)
+	$(PYTHON) -m knowledge_catalog.knowledge.deploy --target "$$TARGET" --deploy
+
+deploy-analysis-skill:  ## Skill を初回登録または照合 (SKILL_DEFINITIONS 必須)
+	set -f; $(PYTHON) -m agent_registry.deploy -- $$SKILL_DEFINITIONS
+
+update-analysis-skill:  ## Skill の版を追加または再利用 (SKILL_DEFINITIONS 必須、既定版を維持)
+	set -f; $(PYTHON) -m agent_registry.deploy --update -- $$SKILL_DEFINITIONS
+
+deploy-data-agent:  ## Data Agent を作成・更新 (DATA_AGENT_DEFINITIONS 省略時は全件)
+	set -f; $(PYTHON) data_agents/deploy.py $$DATA_AGENT_DEFINITIONS
+
+deploy-model-armor:  ## Model Armor テンプレートを作成・更新 (MODEL_ARMOR_DEFINITIONS 省略時は全件)
+	set -f; $(PYTHON) model_armor/deploy.py $$MODEL_ARMOR_DEFINITIONS
+
+deploy-analytics-dataset:  ## 行動ログ用の BigQuery データセットを新規作成 (既存なら維持)
+	@project="$(PROJECT_ID)"; \
+	if [ -z "$$project" ]; then project=$$(gcloud config get-value project) || exit 1; fi; \
+	: "$${project:?GOOGLE_CLOUD_PROJECT を設定してください}"; \
+	bq --project_id="$$project" --location="$(ANALYTICS_LOCATION)" mk --dataset --force \
+	  --description="ADK エージェントの行動ログ" "$$project:$(ANALYTICS_DATASET)"
+
+web:  ## ADK Dev UI をローカル起動 (分析データ取得は未接続)
+	$(ADK) web --host 127.0.0.1 --port 8000 $(APP_DIR)
+
+# キャッシュ適用時は system_instruction が空になり、評価時に AgentDetails を組み立てられない。
+eval: export ADK_DISABLE_CONTEXT_CACHE := 1
+eval:  ## 従来の EC 評価 5 セットを実行 (EVAL_STORAGE_URI 指定時は結果を同期)
 	@for name in normal abnormal_pii abnormal_injection scenario_quality scenario_conversation; do \
 		echo "--- $$name ---"; \
-		$(ADK) eval src/cross_business_ontology_agent eval/evalsets/$$name.json \
+		$(ADK) eval $(APP_DIR) eval/evalsets/$$name.json \
 		  --config_file_path eval/configs/$$name.json || exit 1; \
 	done
-	$(if $(EVAL_STORAGE_URI),gcloud storage rsync src/cross_business_ontology_agent/.adk/eval_history \
-	  $(EVAL_STORAGE_URI)/evals)
-
-deploy-analytics-dataset:  ## 行動ログ用の BigQuery データセットを作成 (要 ADC)
-	@bq --project_id=$(PROJECT_ID) show --dataset $(PROJECT_ID):$(ANALYTICS_DATASET) >/dev/null 2>&1 \
-	  && echo "既存: $(PROJECT_ID):$(ANALYTICS_DATASET)" \
-	  || bq --project_id=$(PROJECT_ID) --location=$(ANALYTICS_LOCATION) mk --dataset \
-	       --description="ADK エージェントの行動ログ" $(PROJECT_ID):$(ANALYTICS_DATASET)
+ifneq ($(strip $(EVAL_STORAGE_URI)),)
+	gcloud storage rsync $(APP_DIR)/.adk/eval_history "$${EVAL_STORAGE_URI%/}/evals"
+endif
