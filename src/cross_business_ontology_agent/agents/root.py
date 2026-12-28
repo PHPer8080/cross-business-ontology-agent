@@ -1,14 +1,13 @@
 from google.adk.agents.llm_agent import LlmAgent
-from google.adk.models.google_llm import Gemini
 from google.adk.planners.built_in_planner import BuiltInPlanner
 from google.genai import types
 
 from ..guards import DATA_AGENT_SUMMARY, build_root_guard
 from ..prompts import ROOT_DESCRIPTION, ROOT_SYSTEM_PROMPT
-from .data_analyst import RETRY_OPTIONS, SAFETY_SETTINGS, data_analyst_agent
+from .data_analyst import SAFETY_SETTINGS, data_analyst_agent, model
 
 root_agent = LlmAgent(
-    model=Gemini(model="gemini-3.5-flash", retry_options=RETRY_OPTIONS),
+    model=model,
     name="cross_business_ontology_root",
     description=ROOT_DESCRIPTION,
     instruction=ROOT_SYSTEM_PROMPT.format(DATA_AGENT_SUMMARY=DATA_AGENT_SUMMARY),

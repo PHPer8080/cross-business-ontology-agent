@@ -10,7 +10,7 @@ from google.auth.exceptions import GoogleAuthError
 from google.auth.transport.requests import AuthorizedSession
 from requests import RequestException
 
-from ..prompts import UNAVAILABLE
+from .prompts import UNAVAILABLE
 from .registry_endpoints import catalog_request
 
 LOCATION = "us-central1"

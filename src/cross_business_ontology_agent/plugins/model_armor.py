@@ -1,17 +1,16 @@
 import logging
 import os
 
-import google.auth
 from google.adk.agents.callback_context import CallbackContext
 from google.adk.models.llm_request import LlmRequest
 from google.adk.models.llm_response import LlmResponse
 from google.adk.plugins.base_plugin import BasePlugin
+from google.auth.credentials import Credentials
 from google.auth.transport.requests import AuthorizedSession
 from google.genai import types
 
 logger = logging.getLogger(__name__)
 
-SCOPES = ["https://www.googleapis.com/auth/cloud-platform"]
 DEFAULT_LOCATION = "us-central1"
 # 初回はコールドスタートで 10 秒程度かかる (2 回目以降は 1 秒未満)
 TIMEOUT_SECONDS = 30
@@ -32,6 +31,7 @@ class ModelArmorPlugin(BasePlugin):
     def __init__(
         self,
         *,
+        credentials: Credentials,
         template_id: str,
         project_id: str | None = None,
         location: str | None = None,
@@ -39,11 +39,7 @@ class ModelArmorPlugin(BasePlugin):
         name: str = "model_armor",
     ) -> None:
         super().__init__(name=name)
-        credentials, adc_project = google.auth.default(scopes=SCOPES)
-        project_id = project_id or os.environ.get("GOOGLE_CLOUD_PROJECT") or adc_project
-        if not project_id:
-            raise ValueError("GCP project ID を解決できません。GOOGLE_CLOUD_PROJECT または ADC を確認してください")
-
+        project_id = project_id or os.environ["GOOGLE_CLOUD_PROJECT"]
         location = location or os.environ.get("MODEL_ARMOR_LOCATION", DEFAULT_LOCATION)
         self.session = AuthorizedSession(credentials)
         self.fail_closed = fail_closed
@@ -83,10 +79,10 @@ class ModelArmorPlugin(BasePlugin):
         return self.check("sanitizeModelResponse", "modelResponseData", text) if text else None
 
 
-def build_model_armor_plugin() -> ModelArmorPlugin | None:
+def build_model_armor_plugin(credentials: Credentials) -> ModelArmorPlugin | None:
     template_id = os.environ.get("MODEL_ARMOR_TEMPLATE")
     if not template_id:
         logger.info("MODEL_ARMOR_TEMPLATE が未設定のため、Model Armor による検査は無効です")
         return None
     fail_closed = os.environ.get("MODEL_ARMOR_FAIL_CLOSED", "true").strip().lower() != "false"
-    return ModelArmorPlugin(template_id=template_id, fail_closed=fail_closed)
+    return ModelArmorPlugin(credentials=credentials, template_id=template_id, fail_closed=fail_closed)

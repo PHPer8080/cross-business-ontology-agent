@@ -1,15 +1,14 @@
 import logging
 import os
 
-import google.auth
 from google.adk.plugins.bigquery_agent_analytics_plugin import (
     BigQueryAgentAnalyticsPlugin,
     BigQueryLoggerConfig,
 )
+from google.auth.credentials import Credentials
 
 logger = logging.getLogger(__name__)
 
-SCOPES = ["https://www.googleapis.com/auth/cloud-platform"]
 DEFAULT_LOCATION = "us-central1"
 DEFAULT_TABLE_ID = "agent_events"
 
@@ -21,17 +20,13 @@ def env_bool(key: str, default: bool = False) -> bool:
     return value.strip().lower() in ("1", "true", "yes", "on")
 
 
-def build_bigquery_analytics_plugin() -> BigQueryAgentAnalyticsPlugin | None:
+def build_bigquery_analytics_plugin(credentials: Credentials) -> BigQueryAgentAnalyticsPlugin | None:
     dataset_id = os.environ.get("AGENT_ANALYTICS_DATASET")
     if not dataset_id:
         logger.info("AGENT_ANALYTICS_DATASET が未設定のため、行動ログの BigQuery 記録は無効です。")
         return None
 
-    credentials, adc_project = google.auth.default(scopes=SCOPES)
-    project_id = os.environ.get("GOOGLE_CLOUD_PROJECT") or adc_project
-    if not project_id:
-        raise ValueError("GCP project ID を解決できません。GOOGLE_CLOUD_PROJECT または ADC を確認してください。")
-
+    project_id = os.environ["GOOGLE_CLOUD_PROJECT"]
     config = BigQueryLoggerConfig(
         table_id=os.environ.get("AGENT_ANALYTICS_TABLE", DEFAULT_TABLE_ID),
         exactly_once_delivery=env_bool("AGENT_ANALYTICS_EXACTLY_ONCE"),

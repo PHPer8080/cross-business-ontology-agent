@@ -8,7 +8,7 @@ from google.auth.transport.requests import AuthorizedSession
 
 from data_agents.deploy import LOCATION, agent_id, resolve_definitions
 
-from ..guards import confirmed_agents
+from .guards import confirmed_agents
 
 REGISTRY = "https://agentregistry.googleapis.com/v1"
 DATA_ANALYTICS = "https://geminidataanalytics.googleapis.com/v1"

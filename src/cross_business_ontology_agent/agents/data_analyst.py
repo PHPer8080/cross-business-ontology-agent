@@ -12,15 +12,17 @@ from google.adk.planners.built_in_planner import BuiltInPlanner
 from google.adk.tools.data_agent import DataAgentCredentialsConfig, DataAgentToolset
 from google.adk.tools.data_agent.config import DataAgentToolConfig
 from google.adk.tools.skill_toolset import SkillToolset
+from google.auth import impersonated_credentials
 from google.auth.exceptions import GoogleAuthError
 from google.genai import types
+from google.oauth2.credentials import Credentials as UserCredentials
 from requests import RequestException
 
+from ..context_set import build_context_reader
 from ..guards import block_destructive_sql_intent, build_analysis_result_guard, build_data_agent_guard
 from ..prompts import DATA_ANALYST_DESCRIPTION, DATA_ANALYST_SYSTEM_PROMPT, UNAVAILABLE
-from .context_set import build_context_reader
-from .registry_endpoints import registry_endpoints
-from .registry_skills import registry_skills
+from ..registry_endpoints import registry_endpoints
+from ..registry_skills import registry_skills
 
 SKILL_TOOLS = ["list_skills", "load_skill", "load_skill_resource"]
 
@@ -52,28 +54,27 @@ def stop_after_failure(callback_context: CallbackContext, llm_request: LlmReques
     return None
 
 
-def stop_without_data(callback_context: CallbackContext, llm_response: LlmResponse) -> LlmResponse:
-    # Skill の確認だけで業務上の回答を生成させない。
-    if llm_response.content:
-        calls = [p for p in llm_response.content.parts or [] if p.function_call and p.function_call.name in SKILL_TOOLS]
-        if calls:
-            return llm_response.model_copy(update={"content": types.Content(role="model", parts=calls)})
-    return LlmResponse(content=types.Content(role="model", parts=[types.Part(text=UNAVAILABLE)]))
+# ADK が .env を読み込んだ後に、ハブと分析用 SA を確定する。
+for key in ("GOOGLE_CLOUD_PROJECT", "EC_PROJECT_ID", "MOVING_PROJECT_ID"):
+    if not os.getenv(key):
+        raise ValueError(f"{key} を .env または環境変数に設定してください。")
 
-
-credentials, _ = google.auth.default(scopes=["https://www.googleapis.com/auth/cloud-platform"])
-expected = os.getenv("ANALYST_SERVICE_ACCOUNT")
-if not expected or getattr(credentials, "service_account_email", None) != expected:
+SCOPES = ["https://www.googleapis.com/auth/cloud-platform"]
+expected = f"{os.environ['ANALYST_SERVICE_ACCOUNT_ID']}@{os.environ['GOOGLE_CLOUD_PROJECT']}.iam.gserviceaccount.com"
+credentials, _ = google.auth.default(scopes=SCOPES)
+if isinstance(credentials, UserCredentials) and os.getenv("IMPERSONATE_ANALYST") == "1":
+    credentials = impersonated_credentials.Credentials(credentials, expected, SCOPES)
+if getattr(credentials, "service_account_email", None) != expected:
     raise ValueError("分析用サービスアカウントの ADC を設定してください。")
+
+# Root と DataAnalyst の Gemini にもツールと同じ分析用 SA を使う。
+model = Gemini(model="gemini-3.5-flash", retry_options=RETRY_OPTIONS, client_kwargs={"credentials": credentials})
 
 
 def analysis_tools():
-    if not os.getenv("GOOGLE_CLOUD_PROJECT") or not os.getenv("SKILL_REVISIONS"):
+    if not os.getenv("SKILL_REVISIONS"):
         return [], {}
     skills = SkillToolset(skills=registry_skills(credentials), tool_filter=SKILL_TOOLS)
-    if not (os.getenv("EC_PROJECT_ID") or os.getenv("MOVING_PROJECT_ID")):
-        return [skills], {}
-
     agents, mcp_url, targets = registry_endpoints(credentials)
     reader = build_context_reader(mcp_url, credentials, targets)
     data_toolset = DataAgentToolset(
@@ -98,7 +99,7 @@ def build_data_analyst() -> LlmAgent:
 
     instructions = {s.name: s.instructions for s in tools[0].skills} if tools else {}
     return LlmAgent(
-        model=Gemini(model="gemini-3.5-flash", retry_options=RETRY_OPTIONS),
+        model=model,
         name="data_analyst",
         description=DATA_ANALYST_DESCRIPTION,
         instruction=DATA_ANALYST_SYSTEM_PROMPT.format(DATA_AGENT_TABLE=table),
@@ -106,7 +107,6 @@ def build_data_analyst() -> LlmAgent:
         before_tool_callback=[block_destructive_sql_intent, build_data_agent_guard(tuple(agents))],
         after_tool_callback=build_analysis_result_guard(instructions) if tools else None,
         before_model_callback=stop_after_failure if tools else stop_unconfigured,
-        after_model_callback=stop_without_data if tools and not agents else None,
         planner=BuiltInPlanner(thinking_config=types.ThinkingConfig(thinking_level=types.ThinkingLevel.MEDIUM)),
         generate_content_config=types.GenerateContentConfig(safety_settings=SAFETY_SETTINGS),
     )
