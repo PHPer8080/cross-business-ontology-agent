@@ -15,7 +15,7 @@ sources:
     author: "git-author:891939a9d76519c3c93c19b8109b9f6fe999aeab"
     last_modified: "2026-12-26T22:48:03+09:00"
   - id: glossary
-    resource: "リポジトリ内の knowledge_catalog/definitions/moving/kurashi_works_moving.json"
+    resource: "リポジトリ内の knowledge_catalog/glossary/definitions/moving/kurashi_works_moving.json"
     author: "git-author:56900b2de982080db4e1806939426bb7408742ff"
     last_modified: "2026-12-27T22:59:55+09:00"
 ---

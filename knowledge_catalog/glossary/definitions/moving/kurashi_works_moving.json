@@ -1,30 +1,36 @@
 {
   "displayName": "くらしワークス社 引越し",
-  "description": "引越し事業の見積・成約・作業割当に関する用語集。",
+  "description": "引越し事業の世帯、見積、契約、作業実績、支店に関する用語と指標を定義する。最終見積を基準とする成約率や、作業日・担当支店ごとの作業件数と税込売上の集計方法を示す。",
   "categories": [
     {
       "id": "moving-calendar",
-      "displayName": "引越し-業務暦"
+      "displayName": "引越し-業務暦",
+      "description": "見積日、成約日、作業日、キャンセル日を日本時間の暦日に対応させ、月別・曜日別に集計するための基準を示す。"
     },
     {
       "id": "moving-household",
-      "displayName": "引越し-世帯・世帯員"
+      "displayName": "引越し-世帯・世帯員",
+      "description": "世帯と世帯員の関係を扱う。所属期間から各時点の世帯構成を特定し、同じ世帯が複数回契約しても世帯数は1世帯と数える。"
     },
     {
       "id": "moving-quote",
-      "displayName": "引越し-見積・プラン"
+      "displayName": "引越し-見積・プラン",
+      "description": "単身・家族プランの区分と、見積番号ごとの最終見積を使って見積件数、平均税込見積金額、成約率を求める方法を示す。"
     },
     {
       "id": "moving-contract",
-      "displayName": "引越し-契約"
+      "displayName": "引越し-契約",
+      "description": "成約から作業完了またはキャンセルまでの契約状態と日付を扱う。成約件数、キャンセル件数、成約後キャンセル率の集計基準を示す。"
     },
     {
       "id": "moving-operations",
-      "displayName": "引越し-支店・作業実績"
+      "displayName": "引越し-支店・作業実績",
+      "description": "作業の担当支店と作業員の所属支店を区別し、作業割当から支店間応援や作業員数を集計する。作業件数は複数人で担当しても完了した契約ごとに1件と数える。"
     },
     {
       "id": "moving-sales",
-      "displayName": "引越し-売上・オプション"
+      "displayName": "引越し-売上・オプション",
+      "description": "作業完了した契約の税込基本料金と税込オプション料金を作業日に担当支店の売上として計上する。オプション付帯率は無償分を含む場合と有償分だけの場合を区別する。"
     }
   ],
   "terms": [
@@ -32,8 +38,330 @@
       "id": "dim-date",
       "displayName": "暦日",
       "description": "日本時間の業務日ごとに1行。見積日・成約日・作業日・キャンセル日をそれぞれ暦日と対応させる。月別には月初日を使って年を区別し、曜日は月曜1から日曜7で読む。",
-      "category": "moving-calendar",
-      "links": [
+      "category": "moving-calendar"
+    },
+    {
+      "id": "business-date",
+      "displayName": "業務日",
+      "description": "暦日の同義語。日本時間の業務日ごとに1行。",
+      "category": "moving-calendar"
+    },
+    {
+      "id": "dim-household",
+      "displayName": "世帯",
+      "description": "同じ世帯が再び引越しをしても世帯IDは変わらない。世帯の版は有効開始日時を含み終了日時を含まない期間に対応し、終了日時が空なら期限はない。見積・成約・作業の各時点に対応する代理キーで版を選ぶ。",
+      "category": "moving-household"
+    },
+    {
+      "id": "household-count",
+      "displayName": "世帯数",
+      "description": "対象の時点に対応する世帯の版を参照し、世帯IDの重複を除いて数える。同一世帯の複数契約や版の変更で世帯数は増えない。",
+      "category": "moving-household"
+    },
+    {
+      "id": "dim-member",
+      "displayName": "世帯員",
+      "description": "転居後も同じ世帯員IDを使う個人。人数は世帯員IDの重複を除いて数える。世帯への所属は対象時点の所属期間で確認する。",
+      "category": "moving-household"
+    },
+    {
+      "id": "bridge-household-member",
+      "displayName": "世帯員の所属期間",
+      "description": "世帯への所属開始日時以上、所属終了日時未満の期間。終了日時が空なら所属継続中で、同時に所属できる世帯は一つ。成約時の世帯構成は成約日時をこの期間に照合する。",
+      "category": "moving-household"
+    },
+    {
+      "id": "relationship-code",
+      "displayName": "続柄コード",
+      "description": "所属期間ごとに記録する世帯内の続柄。01は代表者、02は配偶者、03は子、09はその他。代表者と契約の利用者は別々に確認する。",
+      "category": "moving-household"
+    },
+    {
+      "id": "destination-prefecture",
+      "displayName": "引越し先の都道府県",
+      "description": "契約ごとの転居先の都道府県。転居実績の地域別集計には作業完了分のこの値を使う。世帯の登録時の都道府県は登録時点の情報である。",
+      "category": "moving-household"
+    },
+    {
+      "id": "dim-plan",
+      "displayName": "プラン",
+      "description": "引越しサービスの区分。プランコードSは単身プラン、Fは家族プラン。最終見積と成約で変更されることがあるため、成約率には最終見積のプラン、作業実績には成約プランを使う。",
+      "category": "moving-quote"
+    },
+    {
+      "id": "single-plan",
+      "displayName": "単身プラン",
+      "description": "プランコードがSのサービス。価格と成約率を比べる際は最終見積がSの見積を対象とし、成約時にプランを変更した見積も含める。",
+      "category": "moving-quote"
+    },
+    {
+      "id": "family-plan",
+      "displayName": "家族プラン",
+      "description": "プランコードがFのサービス。家族プランの作業件数には成約プランがFで作業完了した契約を使う。",
+      "category": "moving-quote"
+    },
+    {
+      "id": "fact-quote",
+      "displayName": "最終見積",
+      "description": "見積番号ごとに保持する最後の見積。再見積でも見積番号は同じで、版番号は最終版の番号を示す。過去の版ごとの価格推移は復元できない。",
+      "category": "moving-quote"
+    },
+    {
+      "id": "quote-count",
+      "displayName": "見積件数",
+      "description": "対象期間に最終見積の見積日がある見積番号を未成約も含めて重複なく数える。再見積の回数は加算しない。",
+      "category": "moving-quote"
+    },
+    {
+      "id": "quote-amount-incl-tax",
+      "displayName": "税込見積金額",
+      "description": "最終見積で提示した税込金額（円）。提示価格ごとの成約率はこの金額で見積を分類する。成約後の基本料金や作業完了時の売上とは区別する。",
+      "category": "moving-quote"
+    },
+    {
+      "id": "average-quote-amount",
+      "displayName": "平均税込見積金額",
+      "description": "最終見積の税込見積金額の合計を見積件数で割った金額（円）。見積日と最終見積のプランをそろえ、未成約も含める。",
+      "category": "moving-quote"
+    },
+    {
+      "id": "conversion-rate",
+      "displayName": "成約率",
+      "description": "最終見積の見積日とプラン別に、契約がある見積番号数を未成約を含む全見積番号数で割った割合。見積番号で契約を照合し、成約後のキャンセルやプラン変更も成約に含める。見積がない場合は算出しない。",
+      "category": "moving-quote"
+    },
+    {
+      "id": "quote-conversion-rate",
+      "displayName": "見積成約率",
+      "description": "成約率の同義語。最終見積の見積日とプラン別に、契約がある見積番号数を未成約を含む全見積番号数で割った割合。",
+      "category": "moving-quote"
+    },
+    {
+      "id": "fact-contract",
+      "displayName": "契約",
+      "description": "見積への成約を契約番号ごとに記録したもの。1見積につき最大1契約で、成約後にキャンセルした契約も残る。",
+      "category": "moving-contract"
+    },
+    {
+      "id": "contract-count",
+      "displayName": "成約件数",
+      "description": "対象期間に成約した契約番号を重複なく数える。成約日は成約日時の日本時間の日付で、作業未完了・作業完了・キャンセルの全状態を含める。",
+      "category": "moving-contract"
+    },
+    {
+      "id": "contract-type",
+      "displayName": "契約区分",
+      "description": "individualは個人契約、corporateは法人契約。法人契約には法人名が記録される。契約区分別の件数は契約番号で数える。",
+      "category": "moving-contract"
+    },
+    {
+      "id": "user-member-sk",
+      "displayName": "利用者",
+      "description": "引越しサービスを利用する世帯員。個人契約では契約者、法人契約では転勤する社員を指す。利用者数は世帯員の代理キーを照合し世帯員IDで重複を除く。",
+      "category": "moving-contract"
+    },
+    {
+      "id": "contract-status",
+      "displayName": "契約状態",
+      "description": "contractedは成約済みで作業未完了、completedは作業完了、cancelledはキャンセル。作業実績の集計対象はcompletedのみ。",
+      "category": "moving-contract"
+    },
+    {
+      "id": "work-date",
+      "displayName": "作業日",
+      "description": "作業完了時は実際に作業した日、それ以外は最終予定日。作業量や売上は作業完了に絞ってこの日に計上する。",
+      "category": "moving-contract"
+    },
+    {
+      "id": "original-work-date",
+      "displayName": "当初の作業予定日",
+      "description": "延期前の作業予定日。作業日が当初の予定日より後なら日付の差が当初からの遅れを表す。変更の回数や途中の予定日は分からない。",
+      "category": "moving-contract"
+    },
+    {
+      "id": "cancellation-count",
+      "displayName": "キャンセル件数",
+      "description": "契約状態がcancelledで、対象期間内にキャンセル日がある契約番号を重複なく数える。成約日別に追跡する場合は成約日で対象契約を選ぶ。",
+      "category": "moving-contract"
+    },
+    {
+      "id": "cancellation-rate",
+      "displayName": "成約後キャンセル率",
+      "description": "同じ成約期間の全契約番号数に占めるキャンセル済みの契約番号数の割合。作業未完了の契約も分母に含むため、今後のキャンセルで値が変わり得る。契約がない場合は算出しない。",
+      "category": "moving-contract"
+    },
+    {
+      "id": "cancel-rate",
+      "displayName": "キャンセル率",
+      "description": "成約後キャンセル率の同義語。同じ成約期間の全契約番号数に占めるキャンセル済みの契約番号数の割合。",
+      "category": "moving-contract"
+    },
+    {
+      "id": "days-to-cancellation",
+      "displayName": "成約からキャンセルまでの日数",
+      "description": "キャンセルした契約ごとにキャンセル日から成約日を引いた暦日数。同日中のキャンセルは0日とする。",
+      "category": "moving-contract"
+    },
+    {
+      "id": "days-to-original-work",
+      "displayName": "キャンセル日から当初の作業予定日までの日数",
+      "description": "当初の作業予定日からキャンセル日を引いた暦日数。正なら当初予定より前、0なら当日、負なら当初予定を過ぎてからのキャンセルを示す。",
+      "category": "moving-contract"
+    },
+    {
+      "id": "dim-branch",
+      "displayName": "支店",
+      "description": "支店コードは版をまたいで同じ支店を識別する。支店の版は有効開始日時を含み終了日時を含まない。終了日時が空なら期限はない。統合先の支店コードが空なら統合先はない。",
+      "category": "moving-operations"
+    },
+    {
+      "id": "service-branch-sk",
+      "displayName": "担当支店",
+      "description": "作業日時点で契約の作業を担当する支店。応援を受けた作業もこの支店の実績に含める。支店の代理キーから支店コードを取得して集計する。",
+      "category": "moving-operations"
+    },
+    {
+      "id": "home-branch-sk",
+      "displayName": "所属支店",
+      "description": "作業日時点で作業員が所属する支店。割当ごとの所属支店から支店コードを取得し、応援元を集計する。",
+      "category": "moving-operations"
+    },
+    {
+      "id": "dim-worker",
+      "displayName": "作業員",
+      "description": "作業員IDで版をまたいで識別する作業の従事者。作業日の所属区分や所属支店は割当に記録された作業員の版を参照する。",
+      "category": "moving-operations"
+    },
+    {
+      "id": "affiliation",
+      "displayName": "所属区分",
+      "description": "作業日時点の作業員の区分。internalは自社、partnerは協力会社。担当支店と所属支店の違いによる応援の判定とは独立に集計する。",
+      "category": "moving-operations"
+    },
+    {
+      "id": "fact-assignment",
+      "displayName": "作業割当",
+      "description": "作業完了した契約と作業員の組ごとに1行。完了契約には最低1件あり、協力会社だけで担当した契約も含む。割当数は作業員が従事した契約の延べ件数を示す。",
+      "category": "moving-operations"
+    },
+    {
+      "id": "work-count",
+      "displayName": "作業件数",
+      "description": "作業完了した契約番号を作業日・担当支店ごとに重複なく数える。複数人の共同作業も1件で、協力会社のみの作業も含む。",
+      "category": "moving-operations"
+    },
+    {
+      "id": "completed-contract-count",
+      "displayName": "作業完了件数",
+      "description": "作業件数の同義語。作業完了した契約番号を作業日・担当支店ごとに重複なく数える。",
+      "category": "moving-operations"
+    },
+    {
+      "id": "worker-count",
+      "displayName": "作業員数",
+      "description": "対象の作業割当を作業日時点の作業員の版と照合し、対象期間・担当支店・所属区分などの集計範囲ごとに作業員IDの重複を除いて数える。複数支店で作業する人がいるため全体人数は改めて数える。",
+      "category": "moving-operations"
+    },
+    {
+      "id": "distinct-worker-count",
+      "displayName": "実作業員数",
+      "description": "作業員数の同義語。対象の作業割当を作業日時点の作業員の版と照合し、対象期間・担当支店・所属区分などの集計範囲ごとに作業員IDの重複を除いて数える。",
+      "category": "moving-operations"
+    },
+    {
+      "id": "worker-days",
+      "displayName": "延べ作業員数",
+      "description": "作業日ごとの作業員実人数を合計した人日数。同一日に複数件担当しても集計範囲内で1人日とする。作業時間の長短は反映しない。",
+      "category": "moving-operations"
+    },
+    {
+      "id": "support",
+      "displayName": "応援",
+      "description": "作業日時点の所属支店と担当支店の支店コードが異なる割当。所属支店を応援元、担当支店を応援先として、それぞれの代理キーから支店コードを取得して比較する。",
+      "category": "moving-operations"
+    },
+    {
+      "id": "branch-support",
+      "displayName": "支店間応援",
+      "description": "応援の同義語。作業日時点の所属支店と担当支店の支店コードが異なる割当。",
+      "category": "moving-operations"
+    },
+    {
+      "id": "support-worker-count",
+      "displayName": "応援作業員数",
+      "description": "応援の割当に絞り、作業日・応援元・応援先ごとに作業員IDを重複なく数える。自社の融通状況を見る際は作業日の所属区分をinternalに限定する。複数の応援先をまとめる場合は人数の重複を除き直す。",
+      "category": "moving-operations"
+    },
+    {
+      "id": "work-per-worker-day",
+      "displayName": "作業員1人日当たり作業件数",
+      "description": "同じ期間・担当支店の作業件数を延べ作業員数で割る。自社と協力会社の両方を含め、分母が0の場合は算出しない。実績に基づく指標で、未割当の人員や余力は分からない。",
+      "category": "moving-operations"
+    },
+    {
+      "id": "base-fee-incl-tax",
+      "displayName": "税込基本料金",
+      "description": "契約ごとのオプション料金を含まない税込料金（円）。基本料金の売上には作業完了分だけを作業日で集計する。",
+      "category": "moving-sales"
+    },
+    {
+      "id": "option-fee-incl-tax",
+      "displayName": "税込オプション料金",
+      "description": "契約ごとのオプションの税込料金（円）。付帯なしと無償付帯のみの場合はともに0円となるため、付帯の有無は別途確認する。",
+      "category": "moving-sales"
+    },
+    {
+      "id": "tax-amount",
+      "displayName": "消費税額",
+      "description": "税込基本料金と税込オプション料金に含まれる消費税額の合計（円）。税込売上にはすでに含まれている。",
+      "category": "moving-sales"
+    },
+    {
+      "id": "sales",
+      "displayName": "売上",
+      "description": "作業完了した契約の税込基本料金と税込オプション料金の合計（円）。作業日に担当支店へ契約ごとに1回計上する。作業員別の割当を結合して同じ契約の料金を重ねて足さない。",
+      "category": "moving-sales"
+    },
+    {
+      "id": "sales-incl-tax",
+      "displayName": "税込売上",
+      "description": "売上の同義語。作業完了した契約の税込基本料金と税込オプション料金の合計（円）。",
+      "category": "moving-sales"
+    },
+    {
+      "id": "sales-per-work",
+      "displayName": "作業1件当たり売上",
+      "description": "同じ作業期間・担当支店・成約プランなどの範囲で税込売上を作業件数で割った金額（円）。作業件数が0の場合は算出しない。",
+      "category": "moving-sales"
+    },
+    {
+      "id": "has-option",
+      "displayName": "オプション付帯の有無",
+      "description": "契約にオプションが付くときにTRUEとなる。無償付帯も含む。TRUEで税込オプション料金が0円なら無償付帯のみ。",
+      "category": "moving-sales"
+    },
+    {
+      "id": "option-rate",
+      "displayName": "オプション付帯率",
+      "description": "同じ作業期間・担当支店の作業件数に占めるオプション付帯ありの作業件数の割合。無償付帯も含め、契約番号単位で数える。作業件数が0の場合は算出しない。",
+      "category": "moving-sales"
+    },
+    {
+      "id": "paid-option-rate",
+      "displayName": "有償オプション付帯率",
+      "description": "同じ作業期間・担当支店の作業件数に占める税込オプション料金が正の作業件数の割合。無償付帯のみの作業は分母だけに含める。作業件数が0の場合は算出しない。",
+      "category": "moving-sales"
+    },
+    {
+      "id": "option-sales",
+      "displayName": "オプション売上",
+      "description": "作業完了した契約の税込オプション料金の合計（円）。作業日に担当支店へ契約ごとに1回計上する。",
+      "category": "moving-sales"
+    }
+  ],
+  "entryLinks": {
+    "definition": {
+      "dim-date": [
         "dim_date",
         "dim_date.calendar_date",
         "dim_date.month_start_date",
@@ -42,22 +370,8 @@
         "fact_contract.contract_date",
         "fact_contract.work_date",
         "fact_contract.cancelled_date"
-      ]
-    },
-    {
-      "id": "business-date",
-      "displayName": "業務日",
-      "description": "暦日の同義語。日本時間の業務日ごとに1行。",
-      "category": "moving-calendar",
-      "links": [],
-      "synonymOf": "dim-date"
-    },
-    {
-      "id": "dim-household",
-      "displayName": "世帯",
-      "description": "同じ世帯が再び引越しをしても世帯IDは変わらない。世帯の版は有効開始日時を含み終了日時を含まない期間に対応し、終了日時が空なら期限はない。見積・成約・作業の各時点に対応する代理キーで版を選ぶ。",
-      "category": "moving-household",
-      "links": [
+      ],
+      "dim-household": [
         "dim_household",
         "dim_household.household_id",
         "dim_household.household_sk",
@@ -66,38 +380,20 @@
         "fact_quote.household_sk",
         "fact_contract.contract_household_sk",
         "fact_contract.work_household_sk"
-      ]
-    },
-    {
-      "id": "household-count",
-      "displayName": "世帯数",
-      "description": "対象の時点に対応する世帯の版を参照し、世帯IDの重複を除いて数える。同一世帯の複数契約や版の変更で世帯数は増えない。",
-      "category": "moving-household",
-      "links": [
+      ],
+      "household-count": [
         "dim_household.household_id",
         "dim_household.household_sk",
         "fact_contract.contract_household_sk",
         "fact_contract.work_household_sk",
         "fact_quote.household_sk"
-      ]
-    },
-    {
-      "id": "dim-member",
-      "displayName": "世帯員",
-      "description": "転居後も同じ世帯員IDを使う個人。人数は世帯員IDの重複を除いて数える。世帯への所属は対象時点の所属期間で確認する。",
-      "category": "moving-household",
-      "links": [
+      ],
+      "dim-member": [
         "dim_member",
         "dim_member.household_member_id",
         "bridge_household_member.household_member_id"
-      ]
-    },
-    {
-      "id": "bridge-household-member",
-      "displayName": "世帯員の所属期間",
-      "description": "世帯への所属開始日時以上、所属終了日時未満の期間。終了日時が空なら所属継続中で、同時に所属できる世帯は一つ。成約時の世帯構成は成約日時をこの期間に照合する。",
-      "category": "moving-household",
-      "links": [
+      ],
+      "bridge-household-member": [
         "bridge_household_member",
         "bridge_household_member.household_id",
         "bridge_household_member.household_member_id",
@@ -107,423 +403,191 @@
         "fact_contract.contract_household_sk",
         "dim_household.household_sk",
         "dim_household.household_id"
-      ]
-    },
-    {
-      "id": "relationship-code",
-      "displayName": "続柄コード",
-      "description": "所属期間ごとに記録する世帯内の続柄。01は代表者、02は配偶者、03は子、09はその他。代表者と契約の利用者は別々に確認する。",
-      "category": "moving-household",
-      "links": [
+      ],
+      "relationship-code": [
         "bridge_household_member.relationship_code",
         "fact_contract.user_member_sk"
-      ]
-    },
-    {
-      "id": "destination-prefecture",
-      "displayName": "引越し先の都道府県",
-      "description": "契約ごとの転居先の都道府県。転居実績の地域別集計には作業完了分のこの値を使う。世帯の登録時の都道府県は登録時点の情報である。",
-      "category": "moving-household",
-      "links": [
+      ],
+      "destination-prefecture": [
         "fact_contract.destination_prefecture",
         "fact_contract.contract_status",
         "dim_household.registered_prefecture"
-      ]
-    },
-    {
-      "id": "dim-plan",
-      "displayName": "プラン",
-      "description": "引越しサービスの区分。プランコードSは単身プラン、Fは家族プラン。最終見積と成約で変更されることがあるため、成約率には最終見積のプラン、作業実績には成約プランを使う。",
-      "category": "moving-quote",
-      "links": [
+      ],
+      "dim-plan": [
         "dim_plan",
         "dim_plan.plan_sk",
         "dim_plan.plan_code",
         "dim_plan.plan_name",
         "fact_quote.plan_sk",
         "fact_contract.plan_sk"
-      ]
-    },
-    {
-      "id": "single-plan",
-      "displayName": "単身プラン",
-      "description": "プランコードがSのサービス。価格と成約率を比べる際は最終見積がSの見積を対象とし、成約時にプランを変更した見積も含める。",
-      "category": "moving-quote",
-      "links": [
+      ],
+      "single-plan": [
         "dim_plan.plan_code",
         "fact_quote.plan_sk",
         "fact_quote.quote_amount_incl_tax",
         "fact_quote.quote_id",
         "fact_contract.quote_id",
         "fact_contract.plan_sk"
-      ]
-    },
-    {
-      "id": "family-plan",
-      "displayName": "家族プラン",
-      "description": "プランコードがFのサービス。家族プランの作業件数には成約プランがFで作業完了した契約を使う。",
-      "category": "moving-quote",
-      "links": [
+      ],
+      "family-plan": [
         "dim_plan.plan_code",
         "fact_contract.plan_sk",
         "fact_contract.contract_status",
         "fact_contract.contract_id"
-      ]
-    },
-    {
-      "id": "fact-quote",
-      "displayName": "最終見積",
-      "description": "見積番号ごとに保持する最後の見積。再見積でも見積番号は同じで、版番号は最終版の番号を示す。過去の版ごとの価格推移は復元できない。",
-      "category": "moving-quote",
-      "links": [
+      ],
+      "fact-quote": [
         "fact_quote",
         "fact_quote.quote_id",
         "fact_quote.revision_no",
         "fact_quote.quote_date",
         "fact_quote.plan_sk"
-      ]
-    },
-    {
-      "id": "quote-count",
-      "displayName": "見積件数",
-      "description": "対象期間に最終見積の見積日がある見積番号を未成約も含めて重複なく数える。再見積の回数は加算しない。",
-      "category": "moving-quote",
-      "links": [
+      ],
+      "quote-count": [
         "fact_quote.quote_id",
         "fact_quote.quote_date"
-      ]
-    },
-    {
-      "id": "quote-amount-incl-tax",
-      "displayName": "税込見積金額",
-      "description": "最終見積で提示した税込金額（円）。提示価格ごとの成約率はこの金額で見積を分類する。成約後の基本料金や作業完了時の売上とは区別する。",
-      "category": "moving-quote",
-      "links": [
+      ],
+      "quote-amount-incl-tax": [
         "fact_quote.quote_amount_incl_tax",
         "fact_quote.quote_id"
-      ]
-    },
-    {
-      "id": "average-quote-amount",
-      "displayName": "平均税込見積金額",
-      "description": "最終見積の税込見積金額の合計を見積件数で割った金額（円）。見積日と最終見積のプランをそろえ、未成約も含める。",
-      "category": "moving-quote",
-      "links": [
+      ],
+      "average-quote-amount": [
         "fact_quote.quote_amount_incl_tax",
         "fact_quote.quote_id",
         "fact_quote.quote_date",
         "fact_quote.plan_sk"
-      ]
-    },
-    {
-      "id": "conversion-rate",
-      "displayName": "成約率",
-      "description": "最終見積の見積日とプラン別に、契約がある見積番号数を未成約を含む全見積番号数で割った割合。見積番号で契約を照合し、成約後のキャンセルやプラン変更も成約に含める。見積がない場合は算出しない。",
-      "category": "moving-quote",
-      "links": [
+      ],
+      "conversion-rate": [
         "fact_quote.quote_id",
         "fact_quote.quote_date",
         "fact_quote.plan_sk",
         "fact_contract.quote_id",
         "fact_contract.contract_id"
-      ]
-    },
-    {
-      "id": "quote-conversion-rate",
-      "displayName": "見積成約率",
-      "description": "成約率の同義語。最終見積の見積日とプラン別に、契約がある見積番号数を未成約を含む全見積番号数で割った割合。",
-      "category": "moving-quote",
-      "links": [],
-      "synonymOf": "conversion-rate"
-    },
-    {
-      "id": "fact-contract",
-      "displayName": "契約",
-      "description": "見積への成約を契約番号ごとに記録したもの。1見積につき最大1契約で、成約後にキャンセルした契約も残る。",
-      "category": "moving-contract",
-      "links": [
+      ],
+      "fact-contract": [
         "fact_contract",
         "fact_contract.contract_id",
         "fact_contract.quote_id",
         "fact_contract.contract_date",
         "fact_quote.quote_id"
-      ]
-    },
-    {
-      "id": "contract-count",
-      "displayName": "成約件数",
-      "description": "対象期間に成約した契約番号を重複なく数える。成約日は成約日時の日本時間の日付で、作業未完了・作業完了・キャンセルの全状態を含める。",
-      "category": "moving-contract",
-      "links": [
+      ],
+      "contract-count": [
         "fact_contract.contract_id",
         "fact_contract.contract_date",
         "fact_contract.contracted_at",
         "fact_contract.contract_status"
-      ]
-    },
-    {
-      "id": "contract-type",
-      "displayName": "契約区分",
-      "description": "individualは個人契約、corporateは法人契約。法人契約には法人名が記録される。契約区分別の件数は契約番号で数える。",
-      "category": "moving-contract",
-      "links": [
+      ],
+      "contract-type": [
         "fact_contract.contract_type",
         "fact_contract.corporation_name",
         "fact_contract.contract_id"
-      ]
-    },
-    {
-      "id": "user-member-sk",
-      "displayName": "利用者",
-      "description": "引越しサービスを利用する世帯員。個人契約では契約者、法人契約では転勤する社員を指す。利用者数は世帯員の代理キーを照合し世帯員IDで重複を除く。",
-      "category": "moving-contract",
-      "links": [
+      ],
+      "user-member-sk": [
         "fact_contract.user_member_sk",
         "fact_contract.contract_type",
         "dim_member.member_sk",
         "dim_member.household_member_id"
-      ]
-    },
-    {
-      "id": "contract-status",
-      "displayName": "契約状態",
-      "description": "contractedは成約済みで作業未完了、completedは作業完了、cancelledはキャンセル。作業実績の集計対象はcompletedのみ。",
-      "category": "moving-contract",
-      "links": [
+      ],
+      "contract-status": [
         "fact_contract.contract_status"
-      ]
-    },
-    {
-      "id": "work-date",
-      "displayName": "作業日",
-      "description": "作業完了時は実際に作業した日、それ以外は最終予定日。作業量や売上は作業完了に絞ってこの日に計上する。",
-      "category": "moving-contract",
-      "links": [
+      ],
+      "work-date": [
         "fact_contract.work_date",
         "fact_contract.contract_status",
         "fact_assignment.work_date",
         "dim_date.calendar_date"
-      ]
-    },
-    {
-      "id": "original-work-date",
-      "displayName": "当初の作業予定日",
-      "description": "延期前の作業予定日。作業日が当初の予定日より後なら日付の差が当初からの遅れを表す。変更の回数や途中の予定日は分からない。",
-      "category": "moving-contract",
-      "links": [
+      ],
+      "original-work-date": [
         "fact_contract.original_work_date",
         "fact_contract.work_date"
-      ]
-    },
-    {
-      "id": "cancellation-count",
-      "displayName": "キャンセル件数",
-      "description": "契約状態がcancelledで、対象期間内にキャンセル日がある契約番号を重複なく数える。成約日別に追跡する場合は成約日で対象契約を選ぶ。",
-      "category": "moving-contract",
-      "links": [
+      ],
+      "cancellation-count": [
         "fact_contract.contract_status",
         "fact_contract.cancelled_date",
         "fact_contract.contract_id",
         "fact_contract.contract_date"
-      ]
-    },
-    {
-      "id": "cancellation-rate",
-      "displayName": "成約後キャンセル率",
-      "description": "同じ成約期間の全契約番号数に占めるキャンセル済みの契約番号数の割合。作業未完了の契約も分母に含むため、今後のキャンセルで値が変わり得る。契約がない場合は算出しない。",
-      "category": "moving-contract",
-      "links": [
+      ],
+      "cancellation-rate": [
         "fact_contract.contract_id",
         "fact_contract.contract_date",
         "fact_contract.contract_status"
-      ]
-    },
-    {
-      "id": "cancel-rate",
-      "displayName": "キャンセル率",
-      "description": "成約後キャンセル率の同義語。同じ成約期間の全契約番号数に占めるキャンセル済みの契約番号数の割合。",
-      "category": "moving-contract",
-      "links": [],
-      "synonymOf": "cancellation-rate"
-    },
-    {
-      "id": "days-to-cancellation",
-      "displayName": "成約からキャンセルまでの日数",
-      "description": "キャンセルした契約ごとにキャンセル日から成約日を引いた暦日数。同日中のキャンセルは0日とする。",
-      "category": "moving-contract",
-      "links": [
+      ],
+      "days-to-cancellation": [
         "fact_contract.contract_status",
         "fact_contract.cancelled_date",
         "fact_contract.contract_date"
-      ]
-    },
-    {
-      "id": "days-to-original-work",
-      "displayName": "キャンセル日から当初の作業予定日までの日数",
-      "description": "当初の作業予定日からキャンセル日を引いた暦日数。正なら当初予定より前、0なら当日、負なら当初予定を過ぎてからのキャンセルを示す。",
-      "category": "moving-contract",
-      "links": [
+      ],
+      "days-to-original-work": [
         "fact_contract.original_work_date",
         "fact_contract.cancelled_date",
         "fact_contract.contract_status"
-      ]
-    },
-    {
-      "id": "dim-branch",
-      "displayName": "支店",
-      "description": "支店コードは版をまたいで同じ支店を識別する。支店の版は有効開始日時を含み終了日時を含まない。終了日時が空なら期限はない。統合先の支店コードが空なら統合先はない。",
-      "category": "moving-operations",
-      "links": [
+      ],
+      "dim-branch": [
         "dim_branch",
         "dim_branch.branch_sk",
         "dim_branch.branch_code",
         "dim_branch.successor_branch_code",
         "dim_branch.valid_from",
         "dim_branch.valid_to"
-      ]
-    },
-    {
-      "id": "service-branch-sk",
-      "displayName": "担当支店",
-      "description": "作業日時点で契約の作業を担当する支店。応援を受けた作業もこの支店の実績に含める。支店の代理キーから支店コードを取得して集計する。",
-      "category": "moving-operations",
-      "links": [
+      ],
+      "service-branch-sk": [
         "fact_contract.service_branch_sk",
         "fact_assignment.service_branch_sk",
         "dim_branch.branch_sk",
         "dim_branch.branch_code"
-      ]
-    },
-    {
-      "id": "home-branch-sk",
-      "displayName": "所属支店",
-      "description": "作業日時点で作業員が所属する支店。割当ごとの所属支店から支店コードを取得し、応援元を集計する。",
-      "category": "moving-operations",
-      "links": [
+      ],
+      "home-branch-sk": [
         "fact_assignment.home_branch_sk",
         "dim_branch.branch_sk",
         "dim_branch.branch_code",
         "dim_worker.home_branch_code"
-      ]
-    },
-    {
-      "id": "dim-worker",
-      "displayName": "作業員",
-      "description": "作業員IDで版をまたいで識別する作業の従事者。作業日の所属区分や所属支店は割当に記録された作業員の版を参照する。",
-      "category": "moving-operations",
-      "links": [
+      ],
+      "dim-worker": [
         "dim_worker",
         "dim_worker.worker_id",
         "dim_worker.worker_sk",
         "dim_worker.affiliation",
         "dim_worker.home_branch_code",
         "fact_assignment.worker_sk"
-      ]
-    },
-    {
-      "id": "affiliation",
-      "displayName": "所属区分",
-      "description": "作業日時点の作業員の区分。internalは自社、partnerは協力会社。担当支店と所属支店の違いによる応援の判定とは独立に集計する。",
-      "category": "moving-operations",
-      "links": [
+      ],
+      "affiliation": [
         "dim_worker.affiliation",
         "dim_worker.worker_sk",
         "fact_assignment.worker_sk"
-      ]
-    },
-    {
-      "id": "fact-assignment",
-      "displayName": "作業割当",
-      "description": "作業完了した契約と作業員の組ごとに1行。完了契約には最低1件あり、協力会社だけで担当した契約も含む。割当数は作業員が従事した契約の延べ件数を示す。",
-      "category": "moving-operations",
-      "links": [
+      ],
+      "fact-assignment": [
         "fact_assignment",
         "fact_assignment.contract_id",
         "fact_assignment.worker_sk",
         "fact_assignment.work_date"
-      ]
-    },
-    {
-      "id": "work-count",
-      "displayName": "作業件数",
-      "description": "作業完了した契約番号を作業日・担当支店ごとに重複なく数える。複数人の共同作業も1件で、協力会社のみの作業も含む。",
-      "category": "moving-operations",
-      "links": [
+      ],
+      "work-count": [
         "fact_contract.contract_id",
         "fact_contract.contract_status",
         "fact_contract.work_date",
         "fact_contract.service_branch_sk",
         "fact_assignment.contract_id"
-      ]
-    },
-    {
-      "id": "completed-contract-count",
-      "displayName": "作業完了件数",
-      "description": "作業件数の同義語。作業完了した契約番号を作業日・担当支店ごとに重複なく数える。",
-      "category": "moving-operations",
-      "links": [],
-      "synonymOf": "work-count"
-    },
-    {
-      "id": "worker-count",
-      "displayName": "作業員数",
-      "description": "対象の作業割当を作業日時点の作業員の版と照合し、対象期間・担当支店・所属区分などの集計範囲ごとに作業員IDの重複を除いて数える。複数支店で作業する人がいるため全体人数は改めて数える。",
-      "category": "moving-operations",
-      "links": [
+      ],
+      "worker-count": [
         "fact_assignment.worker_sk",
         "fact_assignment.work_date",
         "fact_assignment.service_branch_sk",
         "dim_worker.worker_sk",
         "dim_worker.worker_id",
         "dim_worker.affiliation"
-      ]
-    },
-    {
-      "id": "distinct-worker-count",
-      "displayName": "実作業員数",
-      "description": "作業員数の同義語。対象の作業割当を作業日時点の作業員の版と照合し、対象期間・担当支店・所属区分などの集計範囲ごとに作業員IDの重複を除いて数える。",
-      "category": "moving-operations",
-      "links": [],
-      "synonymOf": "worker-count"
-    },
-    {
-      "id": "worker-days",
-      "displayName": "延べ作業員数",
-      "description": "作業日ごとの作業員実人数を合計した人日数。同一日に複数件担当しても集計範囲内で1人日とする。作業時間の長短は反映しない。",
-      "category": "moving-operations",
-      "links": [
+      ],
+      "worker-days": [
         "fact_assignment.work_date",
         "fact_assignment.worker_sk",
         "dim_worker.worker_sk",
         "dim_worker.worker_id"
-      ]
-    },
-    {
-      "id": "support",
-      "displayName": "応援",
-      "description": "作業日時点の所属支店と担当支店の支店コードが異なる割当。所属支店を応援元、担当支店を応援先として、それぞれの代理キーから支店コードを取得して比較する。",
-      "category": "moving-operations",
-      "links": [
+      ],
+      "support": [
         "fact_assignment.home_branch_sk",
         "fact_assignment.service_branch_sk",
         "dim_branch.branch_sk",
         "dim_branch.branch_code"
-      ]
-    },
-    {
-      "id": "branch-support",
-      "displayName": "支店間応援",
-      "description": "応援の同義語。作業日時点の所属支店と担当支店の支店コードが異なる割当。",
-      "category": "moving-operations",
-      "links": [],
-      "synonymOf": "support"
-    },
-    {
-      "id": "support-worker-count",
-      "displayName": "応援作業員数",
-      "description": "応援の割当に絞り、作業日・応援元・応援先ごとに作業員IDを重複なく数える。自社の融通状況を見る際は作業日の所属区分をinternalに限定する。複数の応援先をまとめる場合は人数の重複を除き直す。",
-      "category": "moving-operations",
-      "links": [
+      ],
+      "support-worker-count": [
         "fact_assignment.work_date",
         "fact_assignment.home_branch_sk",
         "fact_assignment.service_branch_sk",
@@ -533,82 +597,38 @@
         "dim_worker.worker_sk",
         "dim_worker.worker_id",
         "dim_worker.affiliation"
-      ]
-    },
-    {
-      "id": "work-per-worker-day",
-      "displayName": "作業員1人日当たり作業件数",
-      "description": "同じ期間・担当支店の作業件数を延べ作業員数で割る。自社と協力会社の両方を含め、分母が0の場合は算出しない。実績に基づく指標で、未割当の人員や余力は分からない。",
-      "category": "moving-operations",
-      "links": [
+      ],
+      "work-per-worker-day": [
         "fact_assignment.contract_id",
         "fact_assignment.work_date",
         "fact_assignment.worker_sk",
         "fact_assignment.service_branch_sk",
         "dim_worker.worker_sk",
         "dim_worker.worker_id"
-      ]
-    },
-    {
-      "id": "base-fee-incl-tax",
-      "displayName": "税込基本料金",
-      "description": "契約ごとのオプション料金を含まない税込料金（円）。基本料金の売上には作業完了分だけを作業日で集計する。",
-      "category": "moving-sales",
-      "links": [
+      ],
+      "base-fee-incl-tax": [
         "fact_contract.base_fee_incl_tax",
         "fact_contract.contract_status",
         "fact_contract.work_date"
-      ]
-    },
-    {
-      "id": "option-fee-incl-tax",
-      "displayName": "税込オプション料金",
-      "description": "契約ごとのオプションの税込料金（円）。付帯なしと無償付帯のみの場合はともに0円となるため、付帯の有無は別途確認する。",
-      "category": "moving-sales",
-      "links": [
+      ],
+      "option-fee-incl-tax": [
         "fact_contract.option_fee_incl_tax",
         "fact_contract.has_option"
-      ]
-    },
-    {
-      "id": "tax-amount",
-      "displayName": "消費税額",
-      "description": "税込基本料金と税込オプション料金に含まれる消費税額の合計（円）。税込売上にはすでに含まれている。",
-      "category": "moving-sales",
-      "links": [
+      ],
+      "tax-amount": [
         "fact_contract.tax_amount",
         "fact_contract.base_fee_incl_tax",
         "fact_contract.option_fee_incl_tax"
-      ]
-    },
-    {
-      "id": "sales",
-      "displayName": "売上",
-      "description": "作業完了した契約の税込基本料金と税込オプション料金の合計（円）。作業日に担当支店へ契約ごとに1回計上する。作業員別の割当を結合して同じ契約の料金を重ねて足さない。",
-      "category": "moving-sales",
-      "links": [
+      ],
+      "sales": [
         "fact_contract.contract_id",
         "fact_contract.contract_status",
         "fact_contract.work_date",
         "fact_contract.service_branch_sk",
         "fact_contract.base_fee_incl_tax",
         "fact_contract.option_fee_incl_tax"
-      ]
-    },
-    {
-      "id": "sales-incl-tax",
-      "displayName": "税込売上",
-      "description": "売上の同義語。作業完了した契約の税込基本料金と税込オプション料金の合計（円）。",
-      "category": "moving-sales",
-      "links": [],
-      "synonymOf": "sales"
-    },
-    {
-      "id": "sales-per-work",
-      "displayName": "作業1件当たり売上",
-      "description": "同じ作業期間・担当支店・成約プランなどの範囲で税込売上を作業件数で割った金額（円）。作業件数が0の場合は算出しない。",
-      "category": "moving-sales",
-      "links": [
+      ],
+      "sales-per-work": [
         "fact_contract.contract_id",
         "fact_contract.contract_status",
         "fact_contract.work_date",
@@ -616,37 +636,26 @@
         "fact_contract.plan_sk",
         "fact_contract.base_fee_incl_tax",
         "fact_contract.option_fee_incl_tax"
-      ]
-    },
-    {
-      "id": "has-option",
-      "displayName": "オプション付帯の有無",
-      "description": "契約にオプションが付くときにTRUEとなる。無償付帯も含む。TRUEで税込オプション料金が0円なら無償付帯のみ。",
-      "category": "moving-sales",
-      "links": [
+      ],
+      "has-option": [
         "fact_contract.has_option",
         "fact_contract.option_fee_incl_tax"
-      ]
-    },
-    {
-      "id": "option-rate",
-      "displayName": "オプション付帯率",
-      "description": "同じ作業期間・担当支店の作業件数に占めるオプション付帯ありの作業件数の割合。無償付帯も含め、契約番号単位で数える。作業件数が0の場合は算出しない。",
-      "category": "moving-sales",
-      "links": [
+      ],
+      "option-rate": [
         "fact_contract.contract_id",
         "fact_contract.contract_status",
         "fact_contract.work_date",
         "fact_contract.service_branch_sk",
         "fact_contract.has_option"
-      ]
-    },
-    {
-      "id": "paid-option-rate",
-      "displayName": "有償オプション付帯率",
-      "description": "同じ作業期間・担当支店の作業件数に占める税込オプション料金が正の作業件数の割合。無償付帯のみの作業は分母だけに含める。作業件数が0の場合は算出しない。",
-      "category": "moving-sales",
-      "links": [
+      ],
+      "paid-option-rate": [
+        "fact_contract.contract_id",
+        "fact_contract.contract_status",
+        "fact_contract.work_date",
+        "fact_contract.service_branch_sk",
+        "fact_contract.option_fee_incl_tax"
+      ],
+      "option-sales": [
         "fact_contract.contract_id",
         "fact_contract.contract_status",
         "fact_contract.work_date",
@@ -654,18 +663,14 @@
         "fact_contract.option_fee_incl_tax"
       ]
     },
-    {
-      "id": "option-sales",
-      "displayName": "オプション売上",
-      "description": "作業完了した契約の税込オプション料金の合計（円）。作業日に担当支店へ契約ごとに1回計上する。",
-      "category": "moving-sales",
-      "links": [
-        "fact_contract.contract_id",
-        "fact_contract.contract_status",
-        "fact_contract.work_date",
-        "fact_contract.service_branch_sk",
-        "fact_contract.option_fee_incl_tax"
-      ]
+    "synonym": {
+      "business-date": "dim-date",
+      "quote-conversion-rate": "conversion-rate",
+      "cancel-rate": "cancellation-rate",
+      "completed-contract-count": "work-count",
+      "distinct-worker-count": "worker-count",
+      "branch-support": "support",
+      "sales-incl-tax": "sales"
     }
-  ]
+  }
 }
