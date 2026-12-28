@@ -7,7 +7,8 @@ from tempfile import TemporaryDirectory
 
 import yaml
 
-from bigquery.deploy import DEFINITIONS_DIR
+from bigquery.graph.deploy import DEFINITIONS_DIR
+from bigquery.table.deploy import PROJECT_ENV, dataset_ddl
 
 TYPES = {
     "STRING": "string",
@@ -116,11 +117,10 @@ def render(raw, dataset, tables, measures):
 
 
 def compile_graph(target, check):
-    directory = DEFINITIONS_DIR / target
-    (ddl,) = directory.glob("*.sql")
+    ddl = dataset_ddl(target)
     dataset = ddl.stem
     tables = schema(ddl.read_text())
-    base = directory / "graph" / dataset
+    base = DEFINITIONS_DIR / target / dataset
     binding_path = base.with_suffix(".binding.yaml")
     binding = yaml.safe_load(binding_path.read_text())
     if binding["target"] != {"backend": "bigquery", "project": "${PROJECT_ID}", "dataset": dataset}:
@@ -152,7 +152,7 @@ def compile_graph(target, check):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--target", choices=("moving", "ec"), required=True)
+    parser.add_argument("--target", choices=PROJECT_ENV, required=True)
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
     compile_graph(args.target, args.check)

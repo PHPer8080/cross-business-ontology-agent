@@ -1,9 +1,10 @@
 import hashlib
 import json
 import re
-from pathlib import Path
 
-from . import Generation, generate_ec, generate_moving, generate_population
+from bigquery.table.deploy import dataset_ddl
+
+from . import Generation, generate_all
 from .quality_ec import check_ec
 from .quality_members import check_members
 from .quality_moving import check_moving
@@ -34,13 +35,15 @@ ROW_KEYS = {
 
 
 def check_keys(table, rows):
+    if not rows:
+        raise ValueError(f"{table} が空")
     keys = ROW_KEYS[table]
     if len({tuple(row[col] for col in keys) for row in rows}) != len(rows):
         raise ValueError(f"{table} のキー重複 {keys}")
 
 
 def check_tables(target, tables):
-    ddl = next((Path(__file__).parents[1] / "definitions" / target).glob("*.sql")).read_text()
+    ddl = dataset_ddl(target).read_text(encoding="utf-8")
     definitions = dict(re.findall(r"CREATE TABLE `[^`]+\.(\w+)` \((.*?)\n\)", ddl, re.S))
     if not definitions or definitions.keys() != tables.keys():
         raise ValueError(f"{target} のテーブル一覧が DDL と不一致")
@@ -48,8 +51,6 @@ def check_tables(target, tables):
         fields = re.findall(r"^  (\w+) \w+( NOT NULL)? OPTIONS", body, re.M)
         columns = [key for key, _ in fields]
         required = [key for key, flag in fields if flag]
-        if not tables[table]:
-            raise ValueError(f"{table} が空")
         check_keys(table, tables[table])
         for i, row in enumerate(tables[table], 1):
             if list(row) != columns or any(row[key] is None for key in required):
@@ -58,15 +59,14 @@ def check_tables(target, tables):
 
 def main():
     config = Generation()
-    population = generate_population(config)
-    generate_moving(config, population)
-    generate_ec(config, population)
+    population = generate_all(config)
     print(f"{config.version} seed={config.seed}")
     for target, tables in (("moving", population.moving), ("ec", population.ec)):
         check_tables(target, tables)
     check_moving(population.moving)
     check_ec(population.ec)
-    check_tables("hub", population.member_platform)
+    for table, rows in population.member_platform.items():
+        check_keys(table, rows)
     check_keys("poc_truth", population.poc_truth)
     check_members(config, population)
     for target, tables in (
