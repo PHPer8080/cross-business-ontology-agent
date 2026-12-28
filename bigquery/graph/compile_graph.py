@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 import yaml
 
 from bigquery.graph.deploy import DEFINITIONS_DIR
-from bigquery.table.deploy import PROJECT_ENV, dataset_ddl
+from bigquery.table.deploy import PROJECT_ENV, dataset_ddl, schema
 
 TYPES = {
     "STRING": "string",
@@ -38,13 +38,6 @@ def gm(*args):
     return result.stdout
 
 
-def schema(ddl):
-    return {
-        table: dict(re.findall(r"^  (\w+) (\w+) ", fields, re.M))
-        for table, fields in re.findall(r"CREATE TABLE `[^`]+\.(\w+)` \(\n(.*?)\n\)", ddl, re.S)
-    }
-
-
 def enrich(ontology, binding, tables):
     nodes = {node["name"] for node in ontology["entities"]}
     edges = {edge["name"]: edge for edge in ontology["relationships"]}
@@ -62,7 +55,7 @@ def enrich(ontology, binding, tables):
         table = spec["source"]
         edge = edges[spec["name"]]
         edge["properties"] = [
-            {"name": p["name"], "type": TYPES[tables[table][p["column"]]]} for p in spec["properties"]
+            {"name": p["name"], "type": TYPES[tables[table][p["column"]].type]} for p in spec["properties"]
         ]
         if table == "bridge_household_member":
             edge["keys"] = {"additional": ["valid_from"]}
@@ -106,7 +99,7 @@ def render(raw, dataset, tables, measures):
             continue
         for column, (node, old, new) in mapping.items():
             before = f"KEY ({column}) REFERENCES {node} ({old})"
-            if edges.count(before) != 1 or tables[bridge][column] != tables[node][new]:
+            if edges.count(before) != 1 or tables[bridge][column].type != tables[node][new].type:
                 raise ValueError(f"{bridge}.{column} の業務キー参照を確認してください")
             edges = edges.replace(before, f"KEY ({column}) REFERENCES {node} ({new})")
     sql = header + nodes + edges

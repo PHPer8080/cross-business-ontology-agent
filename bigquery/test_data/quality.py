@@ -1,8 +1,7 @@
 import hashlib
 import json
-import re
 
-from bigquery.table.deploy import dataset_ddl
+from bigquery.table.deploy import dataset_ddl, schema
 
 from . import Generation, generate_all
 from .quality_ec import check_ec
@@ -44,13 +43,12 @@ def check_keys(table, rows):
 
 def check_tables(target, tables):
     ddl = dataset_ddl(target).read_text(encoding="utf-8")
-    definitions = dict(re.findall(r"CREATE TABLE `[^`]+\.(\w+)` \((.*?)\n\)", ddl, re.S))
-    if not definitions or definitions.keys() != tables.keys():
+    definitions = schema(ddl)
+    if definitions.keys() != tables.keys():
         raise ValueError(f"{target} のテーブル一覧が DDL と不一致")
-    for table, body in definitions.items():
-        fields = re.findall(r"^  (\w+) \w+( NOT NULL)? OPTIONS", body, re.M)
-        columns = [key for key, _ in fields]
-        required = [key for key, flag in fields if flag]
+    for table, fields in definitions.items():
+        columns = list(fields)
+        required = [key for key, field in fields.items() if field.required]
         check_keys(table, tables[table])
         for i, row in enumerate(tables[table], 1):
             if list(row) != columns or any(row[key] is None for key in required):

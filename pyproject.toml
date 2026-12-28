@@ -31,8 +31,15 @@ exclude = [
 [tool.hatch.build.targets.wheel]
 packages = ["src/cross_business_ontology_agent", "data_agents", "model_armor"]
 
+[tool.hatch.build.force-include]
+"agent_registry/settings.py" = "agent_registry/settings.py"
+
 [tool.pytest.ini_options]
 pythonpath = ["src"]
+
+[tool.isort]
+profile = "black"
+line_length = 120
 
 [tool.ruff]
 line-length = 120

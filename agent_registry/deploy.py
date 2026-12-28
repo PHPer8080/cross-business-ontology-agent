@@ -1,7 +1,6 @@
 import argparse
 import json
 import os
-import re
 import subprocess
 from hashlib import sha256
 from io import BytesIO
@@ -11,12 +10,13 @@ from zipfile import ZipFile, ZipInfo
 
 from google.adk.skills import load_skill_from_markdown
 
+from agent_registry.settings import skill_settings, validate_skill_name
+
 SKILL_DIR = Path(__file__).with_name("definitions")
 
 
 def build_archive(name):
-    if not re.fullmatch("[a-z][a-z0-9-]{2,62}[a-z0-9]", name):
-        raise ValueError("Skill 名が不正です")
+    validate_skill_name(name)
     root = SKILL_DIR / name
     refs = root / "references"
     if root.is_symlink() or refs.is_symlink():
@@ -88,7 +88,7 @@ def main():
     parser.add_argument("names", nargs="+")
     parser.add_argument("--update", action="store_true")
     args = parser.parse_args()
-    pins = dict(item.split("=", 1) for item in os.getenv("SKILL_REVISIONS", "").split())
+    pins = skill_settings("SKILL_REVISIONS")
     for name in args.names:
         print(name, deploy(name, pins.get(name), args.update).rsplit("/", 1)[-1])
 

@@ -117,11 +117,7 @@ def lookup_links(session, root, entry):
     seen = set()
     while True:
         page = catalog(session, f"{root}:lookupEntryLinks", **params)
-        require(
-            not page.get("unreachableLocations")
-            and page.keys() <= {"entryLinks", "nextPageToken", "unreachableLocations"},
-            "Entry Link 一覧が不完全です",
-        )
+        require("error" not in page and not page.get("unreachableLocations"), "Entry Link 一覧が不完全です")
         yield from page.get("entryLinks", [])
         token = page.get("nextPageToken")
         if not token:

@@ -6,9 +6,9 @@ from string import Template
 from google.auth.credentials import Credentials
 from google.auth.transport.requests import AuthorizedSession
 
-from data_agents.deploy import LOCATION, agent_id, resolve_definitions
+from data_agents.deploy import LOCATION
 
-from .guards import confirmed_agents
+from .guards.data_agent_allowlist import AGENT_DEFINITIONS, AGENT_SUMMARIES
 
 REGISTRY = "https://agentregistry.googleapis.com/v1"
 DATA_ANALYTICS = "https://geminidataanalytics.googleapis.com/v1"
@@ -93,8 +93,8 @@ def registry_endpoints(credentials: Credentials) -> tuple[dict[str, str], str, d
     parent = f"projects/{hub}/locations/{LOCATION}"
     with AuthorizedSession(credentials) as session:
         targets = {}
-        for path in resolve_definitions([]):
-            identifier = agent_id(path)
+        agents = {}
+        for identifier, body in AGENT_DEFINITIONS.items():
             service_name = f"{parent}/services/{identifier}"
             service = get_json(session, f"{REGISTRY}/{service_name}")
             name = f"{parent}/dataAgents/{identifier}"
@@ -104,7 +104,7 @@ def registry_endpoints(credentials: Credentials) -> tuple[dict[str, str], str, d
                 raise ValueError("Data Agent の登録と接続先が一致しません。")
 
             data = get_json(session, url)
-            definition = json.loads(Template(path.read_text(encoding="utf-8")).substitute(spokes))
+            definition = json.loads(Template(body).substitute(spokes))
             published = data["dataAnalyticsAgent"]["publishedContext"]
             expected = definition["dataAnalyticsAgent"]["publishedContext"]
             # 未指定の model も API は既定値を補って返す。
@@ -117,5 +117,6 @@ def registry_endpoints(credentials: Credentials) -> tuple[dict[str, str], str, d
             graphs = {ref["projectId"] for ref in bq["propertyGraphReferences"]}
             if not tables or not graphs <= tables <= set(spokes.values()):
                 raise ValueError("Data Agent の参照事業が不正です。")
+            agents[name] = AGENT_SUMMARIES[identifier]
             targets[name] = tuple(t for t in ("MOVING", "EC") if spokes[f"{t}_PROJECT_ID"] in tables)
-        return confirmed_agents(parent, targets.keys()), catalog_endpoint(session, hub, parent), targets
+        return agents, catalog_endpoint(session, hub, parent), targets

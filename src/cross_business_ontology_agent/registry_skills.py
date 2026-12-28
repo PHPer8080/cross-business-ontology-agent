@@ -9,13 +9,7 @@ from google.adk.skills import Resources, Skill, load_skill_from_markdown
 from google.auth.credentials import Credentials
 from google.auth.transport.requests import AuthorizedSession
 
-
-def skill_settings(key: str) -> dict[str, str]:
-    items = os.getenv(key, "").split()
-    settings = dict(item.split("=") for item in items)
-    if len(settings) != len(items) or not all(settings) or not all(settings.values()):
-        raise ValueError(f"{key} に重複または空の値があります。")
-    return settings
+from agent_registry.settings import skill_settings
 
 
 def parse_skill(name: str, archive: bytes) -> Skill:
@@ -48,8 +42,6 @@ def registry_skills(credentials: Credentials) -> list[Skill]:
         raise ValueError("Skill の取得先が不正です。")
 
     def fetch(name: str) -> Skill:
-        if not re.fullmatch(r"[a-z][a-z0-9-]{2,62}[a-z0-9]", name) or not re.fullmatch(r"rev-[a-z0-9-]+", pins[name]):
-            raise ValueError("Skill 名または版 ID が不正です。")
         revision = f"{parent}/private-{name}/revisions/{pins[name]}"
         url = f"https://agentregistry.googleapis.com/v1/{revision}"
         with AuthorizedSession(credentials) as session:

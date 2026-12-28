@@ -1,5 +1,4 @@
 import json
-from collections.abc import Set
 from typing import Any
 
 from google.adk.tools import BaseTool, ToolContext
@@ -11,23 +10,17 @@ from ..prompts import UNAVAILABLE
 
 
 def analysis_summary(definition):
-    summary = json.loads(definition.read_text(encoding="utf-8"))["description"]
+    summary = json.loads(definition)["description"]
     if not summary.strip() or any(x in summary for x in ("projects/", "dataAgents/", "$", "\n", "|")):
         raise ValueError("Data Agent の業務概要が不正です")
     return summary
 
 
-AGENT_SUMMARIES = {agent_id(path): analysis_summary(path) for path in resolve_definitions([])}
-if not AGENT_SUMMARIES:
+AGENT_DEFINITIONS = {agent_id(path): path.read_text(encoding="utf-8") for path in resolve_definitions([])}
+if not AGENT_DEFINITIONS:
     raise ValueError("Data Agent の定義がありません。")
+AGENT_SUMMARIES = {key: analysis_summary(body) for key, body in AGENT_DEFINITIONS.items()}
 DATA_AGENT_SUMMARY = "\n".join(AGENT_SUMMARIES.values())
-
-
-def confirmed_agents(parent: str, names: Set[str]) -> dict[str, str]:
-    expected = {f"{parent}/dataAgents/{name}": summary for name, summary in AGENT_SUMMARIES.items()}
-    if names != expected.keys():
-        raise ValueError("許可済みの Data Agent と一致しません。")
-    return expected
 
 
 def build_data_agent_guard(allowed_names: tuple[str, ...]):
@@ -58,6 +51,24 @@ def build_data_agent_guard(allowed_names: tuple[str, ...]):
     return restrict_data_agent
 
 
+def has_analysis_result(messages: Any) -> bool:
+    # ADK の SUCCESS はストリーム取得の成功。途中のエラーは後続の再照会で回復し得る。
+    if not isinstance(messages, list):
+        return False
+    for message in reversed(messages):
+        if not isinstance(message, dict) or "error" in message:
+            return False
+        data = message.get("Data Retrieved")
+        if isinstance(data, dict) and isinstance(data.get("rows"), list):
+            return True
+        text = message.get("text")
+        if isinstance(text, dict) and text.get("textType") == "FINAL_RESPONSE":
+            parts = text.get("parts")
+            if isinstance(parts, list) and any(isinstance(part, str) and part.strip() for part in parts):
+                return True
+    return False
+
+
 def build_analysis_result_guard(instructions: dict[str, str]):
     def check_result(
         tool: BaseTool, args: dict[str, Any], tool_context: ToolContext, tool_response: Any
@@ -67,7 +78,9 @@ def build_analysis_result_guard(instructions: dict[str, str]):
             return None
         result = tool_response if isinstance(tool_response, dict) else {}
         valid = bool(result) and not result.get("error") and result.get("status") != "ERROR"
-        if tool.name == "load_skill":
+        if tool.name == "ask_data_agent":
+            valid = valid and result.get("status") == "SUCCESS" and has_analysis_result(result.get("response"))
+        elif tool.name == "load_skill":
             name = args.get("skill_name")
             valid = (
                 valid

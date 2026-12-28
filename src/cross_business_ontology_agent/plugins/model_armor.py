@@ -2,6 +2,8 @@ import logging
 import os
 
 from google.adk.agents.callback_context import CallbackContext
+from google.adk.agents.invocation_context import InvocationContext
+from google.adk.agents.run_config import StreamingMode
 from google.adk.models.llm_request import LlmRequest
 from google.adk.models.llm_response import LlmResponse
 from google.adk.plugins.base_plugin import BasePlugin
@@ -23,8 +25,10 @@ def text_response(text: str) -> LlmResponse:
     return LlmResponse(content=types.Content(role="model", parts=[types.Part(text=text)]))
 
 
-def last_text(parts: list[types.Part] | None) -> str | None:
-    return next((part.text for part in reversed(parts or []) if part.text), None)
+def visible_text(content: types.Content | None) -> str:
+    if not content:
+        return ""
+    return "".join(part.text for part in content.parts or [] if part.text and not part.thought)
 
 
 class ModelArmorPlugin(BasePlugin):
@@ -63,11 +67,16 @@ class ModelArmorPlugin(BasePlugin):
             return text_response(UNAVAILABLE_MESSAGE) if self.fail_closed else None
         return None
 
+    async def before_run_callback(self, *, invocation_context: InvocationContext) -> None:
+        # 検査前の断片が利用者に届かないよう、モデルからは応答全体を受け取る。
+        config = invocation_context.run_config
+        if config and config.streaming_mode == StreamingMode.SSE:
+            invocation_context.run_config = config.model_copy(update={"streaming_mode": StreamingMode.NONE})
+
     async def before_model_callback(
         self, *, callback_context: CallbackContext, llm_request: LlmRequest
     ) -> LlmResponse | None:
-        contents = [content for content in (llm_request.contents or []) if content.role == "user"]
-        text = last_text(contents[-1].parts if contents else None)
+        text = visible_text(callback_context.user_content)
         return self.check("sanitizeUserPrompt", "userPromptData", text) if text else None
 
     async def after_model_callback(
@@ -75,7 +84,7 @@ class ModelArmorPlugin(BasePlugin):
     ) -> LlmResponse | None:
         if llm_response.partial:
             return None
-        text = last_text(llm_response.content.parts if llm_response.content else None)
+        text = visible_text(llm_response.content)
         return self.check("sanitizeModelResponse", "modelResponseData", text) if text else None
 
 

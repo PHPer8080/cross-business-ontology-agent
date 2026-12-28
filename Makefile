@@ -47,10 +47,12 @@ help:  ## 利用可能なターゲットを表示
 web:  ## ADK Dev UI をローカル起動 (分析用 SA、ハブ・両事業の ID を使用)
 	$(ADK) web src
 
+ifneq ($(strip $(EVAL_STORAGE_URI)),)
 eval: export ADK_EVAL_STORAGE_URI := $(EVAL_STORAGE_URI)
+endif
 export EVAL_SETS ?= development
 eval: $(foreach name,$(EVAL_SETS),eval/evalsets/$(name).json eval/configs/$(name).json)
-eval:  ## EVAL_SETS で評価セットを選択 (既定 development、保存先 EVAL_STORAGE_URI)
+eval:  ## EVAL_SETS で評価セットを選択 (既定 development、保存先 ADK_EVAL_STORAGE_URI、互換 EVAL_STORAGE_URI)
 	@set -ef; : "$${EVAL_SETS:?評価セットを指定してください}"; \
 	case "$$ADK_EVAL_STORAGE_URI" in gs://*/*) echo "gs:// にはバケット名のみ指定してください" >&2; exit 1;; esac; \
 	case "$$EVAL_SETS" in *[!a-zA-Z0-9_\ -]*) echo "評価セット名が不正です" >&2; exit 1;; esac; \
