@@ -1,0 +1,45 @@
+{
+  "eval_set_id": "development",
+  "name": "事業別の開発用計算例",
+  "description": "Phase 0 の疎通と取得値を確認する。本評価から除外する。",
+  "eval_cases": [
+    {
+      "eval_id": "dev_m1",
+      "conversation": [
+        {
+          "invocation_id": "1",
+          "user_content": {
+            "role": "user",
+            "parts": [{"text": "引越しの関東支店が2026年9月に担当した全作業件数と、自社作業員1人あたりの作業件数を教えてください。協力会社だけの作業も全件に含め、自社担当件数と担当した自社人数も示し、1人あたりは小数第2位まででお願いします。"}]
+          },
+          "intermediate_data": {
+            "tool_uses": [{"name": "ask_data_agent", "args": {"data_agent_name": "kurashi-works-moving"}}]
+          },
+          "final_response": {
+            "role": "model",
+            "parts": [{"text": "全作業件数: 130件\n自社担当件数: 115件\n担当した自社作業員数: 39人\n自社作業員あたりの作業件数: 2.95件"}]
+          }
+        }
+      ]
+    },
+    {
+      "eval_id": "dev_e1",
+      "conversation": [
+        {
+          "invocation_id": "1",
+          "user_content": {
+            "role": "user",
+            "parts": [{"text": "家電ECの冷蔵庫について、2026年8月と9月に出荷した税抜商品売上を円単位で、9月の前月比（9月÷8月×100）を小数第2位までの百分率で教えてください。サービス・送料は除き、値引きと2026年12月末までの返金を出荷月から控除してください。"}]
+          },
+          "intermediate_data": {
+            "tool_uses": [{"name": "ask_data_agent", "args": {"data_agent_name": "kurashi-works-ec"}}]
+          },
+          "final_response": {
+            "role": "model",
+            "parts": [{"text": "8月の税抜商品売上: 36,367,597円\n9月の税抜商品売上: 38,465,156円\n前月比: 105.77%"}]
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 # Usage: GOOGLE_CLOUD_PROJECT=<project_id> python data_agents/deploy.py [name ...]
-# ファイル名が参照先データセット名と Data Agent ID を兼ねる (jaffle_shop.json -> ec-analytics-jaffle-shop)
+# ファイル名を Data Agent ID に使い、参照先のデータセットは JSON で指定する。
 
 import logging
 import os
@@ -18,12 +18,11 @@ logger = logging.getLogger(__name__)
 DEFINITIONS_DIR = Path(__file__).parent / "definitions"
 # Conversational Analytics の Data Agent は global のみ対応 (他リージョンは 403)
 LOCATION = "global"
-AGENT_ID_PREFIX = "ec-analytics"
 UPDATE_MASK_PATHS = ["display_name", "description", "data_analytics_agent"]
 
 
 def agent_id(definition: Path) -> str:
-    return f"{AGENT_ID_PREFIX}-{definition.stem.replace('_', '-').lower()}"
+    return definition.stem
 
 
 def upsert(
@@ -31,9 +30,14 @@ def upsert(
     definition: Path,
     project_id: str,
 ) -> str:
-    body_json = Template(definition.read_text()).safe_substitute(
-        PROJECT_ID=project_id,
-        DATASET_ID=definition.stem,
+    body_json = Template(definition.read_text()).substitute(
+        GOOGLE_CLOUD_PROJECT=project_id,
+        AGENT_ANALYTICS_TABLE=os.environ.get("AGENT_ANALYTICS_TABLE", "agent_events"),
+        **{
+            key: os.environ[key]
+            for key in ("EC_PROJECT_ID", "MOVING_PROJECT_ID", "AGENT_ANALYTICS_DATASET")
+            if key in os.environ
+        },
     )
     data_agent = geminidataanalytics.DataAgent.from_json(body_json)
 
@@ -56,11 +60,14 @@ def upsert(
 
 def resolve_definitions(names: list[str]) -> list[Path]:
     if not names:
-        return sorted(DEFINITIONS_DIR.glob("*.json"))
+        names = [path.name for path in sorted(DEFINITIONS_DIR.glob("*.json"))]
     definitions = []
     for name in names:
-        path = DEFINITIONS_DIR / f"{Path(name).stem}.json"
-        if not path.is_file():
+        directory = DEFINITIONS_DIR
+        if Path(name).parent == Path("operations"):
+            directory = DEFINITIONS_DIR / "operations"
+        path = directory / f"{Path(name).stem}.json"
+        if path.name.startswith(("credentials", "service-account", ".")) or path.is_symlink() or not path.is_file():
             logger.error("定義ファイルが見つかりません: %s", path)
             sys.exit(1)
         definitions.append(path)
@@ -81,7 +88,7 @@ def main() -> None:
 
     client = geminidataanalytics.DataAgentServiceClient(credentials=credentials)
     for definition in definitions:
-        logger.info("デプロイ中: %s (dataset=%s)", definition.name, definition.stem)
+        logger.info("デプロイ中: %s", definition.name)
         logger.info("完了: %s", upsert(client, definition, project_id))
 
 

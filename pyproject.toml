@@ -1,10 +1,10 @@
 [project]
-name = "ec-analytics-agent"
+name = "cross-business-ontology-agent"
 version = "0.1.0"
-description = "EC data analysis agent (Google ADK + Gemini + Conversational Analytics)"
+description = "Cross-business ontology agent (Google ADK + Gemini + Conversational Analytics)"
 readme = "README.md"
 requires-python = ">=3.12"
-license = "Apache-2.0"
+license = "LicenseRef-MITNC-1.0"
 license-files = ["LICENSE"]
 dependencies = [
     "google-adk[bigquery-analytics,eval]==2.16.1",
@@ -15,14 +15,31 @@ dependencies = [
 dev = [
     "ruff==0.17.7",
     "pytest==9.2.0",
+    "faker==40.4.0",
 ]
 
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
+[tool.hatch.build]
+exclude = [
+    "/src/**/skills", "/src/**/SKILL.md", "/src/**/references",
+    "/agent_registry",
+]
+
 [tool.hatch.build.targets.wheel]
-packages = ["src/ec_analytics_agent", "data_agents", "model_armor"]
+packages = ["src/cross_business_ontology_agent", "data_agents", "model_armor"]
+
+[tool.hatch.build.force-include]
+"agent_registry/settings.py" = "agent_registry/settings.py"
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+
+[tool.isort]
+profile = "black"
+line_length = 120
 
 [tool.ruff]
 line-length = 120

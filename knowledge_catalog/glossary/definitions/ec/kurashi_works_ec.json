@@ -1,0 +1,727 @@
+{
+  "displayName": "くらしワークス社 家電EC",
+  "description": "家電EC事業の顧客、商品、注文、出荷、返品・交換に関する用語と指標を定義する。注文日を基準とする購入回数、出荷日を基準とする税抜売上、出荷数量に対する返品率の集計方法を示す。",
+  "categories": [
+    {
+      "id": "ec-calendar",
+      "displayName": "家電EC-暦",
+      "description": "注文日、出荷日、返品・交換日を日本時間で扱うための暦日と、月別・曜日別の集計に使う月初日と曜日番号を定義する。"
+    },
+    {
+      "id": "ec-customer",
+      "displayName": "家電EC-顧客",
+      "description": "顧客アカウントの登録と統合を扱う。顧客数は集計基準日時点の統合先ごとに数え、ゲスト購入は含めない。"
+    },
+    {
+      "id": "ec-product",
+      "displayName": "家電EC-商品",
+      "description": "商品を識別するIDと、商品情報の各版を識別する代理キーの違いを示す。商品の分類と、設置などのサービスとの区別を扱う。"
+    },
+    {
+      "id": "ec-order",
+      "displayName": "家電EC-注文",
+      "description": "注文と注文明細の関係、完了とキャンセルの区別、商品・サービスごとの注文数量と税抜単価を定義する。"
+    },
+    {
+      "id": "ec-purchase",
+      "displayName": "家電EC-購買",
+      "description": "会員注文とゲスト購入を区別し、完了注文から購入回数、ゲスト購入比率、初回購入から2回目の購入に至った顧客の割合を求める方法を示す。"
+    },
+    {
+      "id": "ec-discount",
+      "displayName": "家電EC-値引き",
+      "description": "クーポンとポイントによる注文単位の値引き額を、商品とサービスの値引き前金額に応じて各明細に配分する方法を示す。"
+    },
+    {
+      "id": "ec-shipment",
+      "displayName": "家電EC-出荷",
+      "description": "商品の出荷とサービスの提供を記録する出荷明細を扱う。分納時の注文と出荷の関係、出荷日、出荷数量を定義する。"
+    },
+    {
+      "id": "ec-sales",
+      "displayName": "家電EC-売上",
+      "description": "出荷日を基準に、値引きと返金を差し引き、送料を除いて税抜売上を計算する。商品カテゴリ別の売上は商品明細だけを対象とする。"
+    },
+    {
+      "id": "ec-return",
+      "displayName": "家電EC-返品・交換",
+      "description": "返品と交換の区別、数量、返金額を扱う。返品率は対象期間の出荷数量に占める返品数量の割合で、交換は含めない。"
+    }
+  ],
+  "terms": [
+    {
+      "id": "dim-date",
+      "displayName": "暦日",
+      "description": "日本時間（Asia/Tokyo）の業務日。注文日、出荷日、返品・交換日をそれぞれ同じ暦に対応させる。日時から日付を求める場合も日本時間に換算する。",
+      "category": "ec-calendar"
+    },
+    {
+      "id": "business-date",
+      "displayName": "業務日",
+      "description": "「暦日」の同義語。",
+      "category": "ec-calendar"
+    },
+    {
+      "id": "month-start-date",
+      "displayName": "月初日",
+      "description": "暦日が属する月の初日。月別集計では年をまたいで同じ月番号を合算しないよう月初日を使う。",
+      "category": "ec-calendar"
+    },
+    {
+      "id": "day-of-week",
+      "displayName": "曜日番号",
+      "description": "日本時間の暦日の曜日を月曜の1から日曜の7までで表す。",
+      "category": "ec-calendar"
+    },
+    {
+      "id": "dim-account",
+      "displayName": "顧客アカウント",
+      "description": "登録された会員のアカウント。顧客アカウントIDと版ごとに記録され、統合前のアカウントも残る。",
+      "category": "ec-customer"
+    },
+    {
+      "id": "member-account",
+      "displayName": "会員アカウント",
+      "description": "「顧客アカウント」の同義語。",
+      "category": "ec-customer"
+    },
+    {
+      "id": "account-sk",
+      "displayName": "顧客アカウントの代理キー",
+      "description": "顧客アカウントの特定の版を識別する。版は有効開始日時以上、有効終了日時未満で有効。終了日時がNULLなら期限はない。注文・出荷・返品の各記録から注文日時点の版を参照する。",
+      "category": "ec-customer"
+    },
+    {
+      "id": "customer-id",
+      "displayName": "顧客アカウントID",
+      "description": "版が変わっても同じアカウントを識別するID。アカウント数はこのIDの異なる数で、統合後の顧客数とは区別する。",
+      "category": "ec-customer"
+    },
+    {
+      "id": "registered-at",
+      "displayName": "顧客アカウントの登録日時",
+      "description": "会員が当該アカウントを登録した日時。版の有効開始日時や初回注文日時とは別に扱う。統合後の顧客の最初の登録を調べる場合は統合元を含めて最も早い登録日時を取る。",
+      "category": "ec-customer"
+    },
+    {
+      "id": "bridge-account-merge",
+      "displayName": "顧客アカウントの統合",
+      "description": "統合元から統合先への対応。集計基準日時までに成立した統合だけを使い、次の統合先がなくなるまで辿る。過去の注文は元のアカウントに残るため、注文時の版からIDを得て最終統合先にまとめる。",
+      "category": "ec-customer"
+    },
+    {
+      "id": "account-consolidation",
+      "displayName": "アカウント統合",
+      "description": "「顧客アカウントの統合」の同義語。",
+      "category": "ec-customer"
+    },
+    {
+      "id": "customer-count",
+      "displayName": "顧客数",
+      "description": "対象の顧客アカウントを集計基準日時点の最終統合先に置き換え、異なるIDを数える。統合先がなければ元のIDを使う。版の重複を除き、ゲスト購入を含めない。",
+      "category": "ec-customer"
+    },
+    {
+      "id": "dim-product",
+      "displayName": "商品",
+      "description": "家電ECで扱う品目。商品IDと版ごとに記録し、商品名、商品カテゴリ、ブランド名を持つ。設置やリサイクルはサービスとして分ける。",
+      "category": "ec-product"
+    },
+    {
+      "id": "product-id",
+      "displayName": "商品ID",
+      "description": "版をまたいで同一商品を識別するID。商品別の出荷数量や返品数量は各版をこのIDにまとめる。商品名だけで同一性を判定しない。",
+      "category": "ec-product"
+    },
+    {
+      "id": "product-sk",
+      "displayName": "商品の代理キー",
+      "description": "商品の版を識別する。版は有効開始日時以上、有効終了日時未満で有効であり、終了日時がNULLなら期限はない。注文は注文時、出荷と返品は元の出荷時の版を参照する。",
+      "category": "ec-product"
+    },
+    {
+      "id": "category",
+      "displayName": "商品カテゴリ",
+      "description": "商品の分類。商品カテゴリ別の売上と出荷数量は商品明細に限り、出荷時点の商品に紐づく分類で集計する。返品も元の出荷と同じ分類に帰属させる。",
+      "category": "ec-product"
+    },
+    {
+      "id": "product-category",
+      "displayName": "商品分類",
+      "description": "「商品カテゴリ」の同義語。",
+      "category": "ec-product"
+    },
+    {
+      "id": "fact-order",
+      "displayName": "注文",
+      "description": "注文IDごとに記録する取引。会員注文とゲスト購入、完了注文とキャンセル注文を含む。注文件数は対象の注文IDの異なる数で、明細や分納の回数には左右されない。",
+      "category": "ec-order"
+    },
+    {
+      "id": "order-date",
+      "displayName": "注文日",
+      "description": "注文日時の日本時間の日付。購入期間や初回購入月の判定に使う。",
+      "category": "ec-order"
+    },
+    {
+      "id": "order-status",
+      "displayName": "注文状態",
+      "description": "全量出荷済みの完了注文（completed）と出荷のないキャンセル注文（cancelled）を区別する。キャンセルの注文明細も残るため購入集計では注文状態を確認する。",
+      "category": "ec-order"
+    },
+    {
+      "id": "completed-order",
+      "displayName": "完了注文",
+      "description": "注文状態がcompletedの注文。購入として注文日に1回数える。分納された場合も同じ注文IDを使い、後日の返品は返金として売上に反映する。",
+      "category": "ec-order"
+    },
+    {
+      "id": "fact-order-line",
+      "displayName": "注文明細",
+      "description": "注文内の商品またはサービスの内訳。注文IDと注文明細番号の組で識別し、出荷との照合にもこの組を使う。キャンセル注文の明細も含む。",
+      "category": "ec-order"
+    },
+    {
+      "id": "item-type",
+      "displayName": "注文明細区分",
+      "description": "商品（product）とサービス（service）の区分。商品数量や商品カテゴリ別の集計ではproductを選ぶ。",
+      "category": "ec-order"
+    },
+    {
+      "id": "service-code",
+      "displayName": "サービスコード",
+      "description": "設置（INSTALL）とリサイクル（RECYCLE）を識別する。商品明細ではNULL。サービス明細では商品の代理キーがNULLになる。",
+      "category": "ec-order"
+    },
+    {
+      "id": "ordered-qty",
+      "displayName": "注文数量",
+      "description": "注文明細で注文された数量。完了注文では注文IDと注文明細番号ごとに分納分を合算した出荷数量と一致する。注文数量を集計するときは結合による分納分の重複を除く。",
+      "category": "ec-order"
+    },
+    {
+      "id": "unit-price-excl-tax",
+      "displayName": "税抜単価",
+      "description": "値引き前の1単位当たりの金額（円）。注文と出荷の対応する明細で同額。値引き前の出荷金額は出荷数量を掛けて求める。",
+      "category": "ec-order"
+    },
+    {
+      "id": "member-order",
+      "displayName": "会員注文",
+      "description": "注文日時点の顧客アカウントが記録された注文。会員の購入履歴を集計する際は完了注文に絞り、統合元の履歴も含める。",
+      "category": "ec-purchase"
+    },
+    {
+      "id": "guest-purchase",
+      "displayName": "ゲスト購入",
+      "description": "注文時の顧客アカウントがNULLの購入。完了注文の注文IDごとに数える。連絡先の一致だけで同一人物や後日の会員登録を確定しない。",
+      "category": "ec-purchase"
+    },
+    {
+      "id": "guest-checkout",
+      "displayName": "非会員購入",
+      "description": "「ゲスト購入」の同義語。",
+      "category": "ec-purchase"
+    },
+    {
+      "id": "purchase-count",
+      "displayName": "購入回数",
+      "description": "対象期間に注文日がある完了注文の注文IDを重複なく数える。会員別では集計基準日時までのアカウント統合を反映する。",
+      "category": "ec-purchase"
+    },
+    {
+      "id": "completed-order-count",
+      "displayName": "完了注文件数",
+      "description": "「購入回数」の同義語。",
+      "category": "ec-purchase"
+    },
+    {
+      "id": "guest-purchase-share",
+      "displayName": "ゲスト購入比率",
+      "description": "対象期間のゲスト購入件数を同期間の会員とゲストを合わせた完了注文件数で割る。人数ベースでは算出せず、分母が0件なら比率は未定義とする。",
+      "category": "ec-purchase"
+    },
+    {
+      "id": "first-purchase",
+      "displayName": "初回購入",
+      "description": "統合後の顧客ごとに、確認できる全履歴の完了注文を注文日時、注文IDの昇順に並べた最初の注文。対象期間への絞り込みは順位を決めてから行う。履歴開始前の購入は判定できない。",
+      "category": "ec-purchase"
+    },
+    {
+      "id": "new-customer",
+      "displayName": "新規購入顧客",
+      "description": "確認できる履歴で初回購入の注文日が対象期間に入る会員顧客。統合後の顧客ごとに一度数える。登録日が履歴開始より前の場合は履歴開始前にも購入した可能性がある。",
+      "category": "ec-purchase"
+    },
+    {
+      "id": "second-purchase",
+      "displayName": "2回目購入",
+      "description": "初回購入と同じ基準で統合後の顧客の完了注文を並べた2番目の注文。同日の別注文も順序に従って扱い、初回注文の別明細や分納は数えない。",
+      "category": "ec-purchase"
+    },
+    {
+      "id": "second-order-purchase",
+      "displayName": "第2回購入",
+      "description": "「2回目購入」の同義語。",
+      "category": "ec-purchase"
+    },
+    {
+      "id": "second-purchase-rate",
+      "displayName": "2回目購入率",
+      "description": "対象期間の新規購入顧客のうち観測期限までに2回目購入があった顧客の割合。初回購入から一定期間内で比較する場合は同じ観測期間を確保できる顧客を分母とし、その期間内の2回目購入者を分子とする。分母が0人なら未定義。",
+      "category": "ec-purchase"
+    },
+    {
+      "id": "second-purchase-conversion",
+      "displayName": "F2転換率",
+      "description": "「2回目購入率」の同義語。",
+      "category": "ec-purchase"
+    },
+    {
+      "id": "dim-coupon",
+      "displayName": "クーポン",
+      "description": "クーポンコードごとにキャンペーン名と日本時間の利用開始日・終了日を持つ。注文に記録された利用クーポンから参照し、未使用の場合は利用クーポンがNULLとなる。",
+      "category": "ec-discount"
+    },
+    {
+      "id": "coupon-discount-excl-tax",
+      "displayName": "税抜クーポン値引き額",
+      "description": "クーポン利用による注文全体の値引き額（円）。未使用は0円。注文IDごとに1回だけ集計する。",
+      "category": "ec-discount"
+    },
+    {
+      "id": "point-discount-excl-tax",
+      "displayName": "税抜ポイント値引き額",
+      "description": "ポイント利用による注文全体の値引き額（円）。未使用は0円。注文IDごとに1回だけ集計する。",
+      "category": "ec-discount"
+    },
+    {
+      "id": "allocated-discount-excl-tax",
+      "displayName": "配賦済み値引き額",
+      "description": "注文の税抜クーポン値引き額と税抜ポイント値引き額の合計を、商品とサービスの値引き前金額に比例して配賦した税抜額（円）。売上では各出荷明細の配賦額を控除し、注文の値引き額を再度引かない。",
+      "category": "ec-discount"
+    },
+    {
+      "id": "fact-shipment-line",
+      "displayName": "出荷明細",
+      "description": "出荷明細IDで識別する商品出荷またはサービス提供の記録。注文ID、注文明細番号、出荷IDの組でも一意。返品を結合するときは先に出荷明細IDごとに返品を集約し、返品のない出荷も残す。",
+      "category": "ec-shipment"
+    },
+    {
+      "id": "shipment-id",
+      "displayName": "出荷ID",
+      "description": "同じ出荷の明細が共有するID。出荷件数は対象の出荷IDを重複なく数える。",
+      "category": "ec-shipment"
+    },
+    {
+      "id": "split-shipment",
+      "displayName": "分納",
+      "description": "一つの注文を複数回に分けて出荷すること。同じ注文IDに複数の出荷IDが対応する。注文明細単位で確認する場合は注文IDと注文明細番号を組み合わせる。",
+      "category": "ec-shipment"
+    },
+    {
+      "id": "shipment-date",
+      "displayName": "出荷日",
+      "description": "出荷日時の日本時間の日付。サービスでは提供日。売上の帰属月と出荷数量の対象期間を決める。",
+      "category": "ec-shipment"
+    },
+    {
+      "id": "shipped-qty",
+      "displayName": "出荷数量",
+      "description": "出荷明細で今回出荷した数量。商品別には対象期間の出荷日に該当する商品明細の数量を分納分も含めて合計する。返品や交換があっても元の出荷数量は減らさない。",
+      "category": "ec-shipment"
+    },
+    {
+      "id": "shipping-fee-excl-tax",
+      "displayName": "税抜送料",
+      "description": "注文ごとの送料（円）。分納や複数明細があっても注文IDごとに1回だけ計上し、税抜売上には含めない。",
+      "category": "ec-sales"
+    },
+    {
+      "id": "sales-excl-tax",
+      "displayName": "税抜売上",
+      "description": "出荷日基準の商品とサービスの売上（円）。出荷明細ごとに出荷数量×税抜単価から配賦済み値引き額と集計基準日時までの税抜返金額を引き、合計する。返金額は出荷明細ID別に合計して元の出荷月から控除し、返金のない明細は0円控除とする。送料は含めない。",
+      "category": "ec-sales"
+    },
+    {
+      "id": "net-sales-excl-tax",
+      "displayName": "税抜純売上高",
+      "description": "「税抜売上」の同義語。",
+      "category": "ec-sales"
+    },
+    {
+      "id": "category-sales",
+      "displayName": "商品カテゴリ別の売上",
+      "description": "商品明細に限定した税抜売上を、出荷時点の商品カテゴリ別に合計した金額（円）。サービス分を除き、商品明細に配賦済みの値引き額をそのまま用いる。",
+      "category": "ec-sales"
+    },
+    {
+      "id": "fact-return",
+      "displayName": "返品明細",
+      "description": "商品に対する返品または交換の記録。返品明細IDごとに1行あり、一つの受付に複数明細が含まれる場合や、同じ出荷明細に複数回の受付がある場合がある。",
+      "category": "ec-return"
+    },
+    {
+      "id": "return-id",
+      "displayName": "返品受付ID",
+      "description": "一つの返品・交換受付を識別するID。同じ受付の全明細は一つの注文に属する。受付件数は対象の返品受付IDの異なる数とする。",
+      "category": "ec-return"
+    },
+    {
+      "id": "return-date",
+      "displayName": "返品・交換日",
+      "description": "返品・交換日時の日本時間の日付。期間中に発生した返品・交換を数える場合に使う。税抜売上への返金の反映先は元の出荷月とする。",
+      "category": "ec-return"
+    },
+    {
+      "id": "return-type",
+      "displayName": "返品・交換区分",
+      "description": "返品（refund）と交換（exchange）を識別する区分。返品率には返品だけを含める。交換の返金額は0円。",
+      "category": "ec-return"
+    },
+    {
+      "id": "returned-qty",
+      "displayName": "返品・交換数量",
+      "description": "返品明細ごとの返品または交換の数量。同じ出荷明細に対する返品と交換を合わせた累計は元の出荷数量以下となる。",
+      "category": "ec-return"
+    },
+    {
+      "id": "refund-quantity",
+      "displayName": "返品数量",
+      "description": "返品・交換区分がrefundの明細の数量合計。交換は含めない。商品別に比較する場合は元の出荷明細に対応づけて同じ商品IDにまとめる。",
+      "category": "ec-return"
+    },
+    {
+      "id": "refund-excl-tax",
+      "displayName": "税抜返金額",
+      "description": "商品返品に伴う返金額（円）。集計基準日時までの返品明細を出荷明細ID別に合計し、元の出荷月の売上から差し引く。交換は0円。",
+      "category": "ec-return"
+    },
+    {
+      "id": "return-rate",
+      "displayName": "返品率",
+      "description": "数量ベースでは、対象期間に出荷した商品の出荷数量合計を分母とし、その出荷に対する集計基準日時までの返品数量合計を分子とする。交換は除く。返品を出荷明細ID別に集約してから照合し、返品のない商品も分母に含める。分母が0なら未定義。",
+      "category": "ec-return"
+    },
+    {
+      "id": "quantity-return-rate",
+      "displayName": "数量返品率",
+      "description": "「返品率」の同義語。",
+      "category": "ec-return"
+    }
+  ],
+  "entryLinks": {
+    "definition": {
+      "dim-date": [
+        "dim_date",
+        "dim_date.calendar_date",
+        "fact_order.order_date",
+        "fact_shipment_line.shipment_date",
+        "fact_return.return_date"
+      ],
+      "month-start-date": [
+        "dim_date.month_start_date",
+        "dim_date.year",
+        "dim_date.month"
+      ],
+      "day-of-week": [
+        "dim_date.day_of_week"
+      ],
+      "dim-account": [
+        "dim_account",
+        "dim_account.customer_id",
+        "dim_account.account_sk"
+      ],
+      "account-sk": [
+        "dim_account.account_sk",
+        "dim_account.valid_from",
+        "dim_account.valid_to",
+        "fact_order.account_sk",
+        "fact_order_line.account_sk",
+        "fact_shipment_line.account_sk",
+        "fact_return.account_sk"
+      ],
+      "customer-id": [
+        "dim_account.customer_id"
+      ],
+      "registered-at": [
+        "dim_account.registered_at",
+        "dim_account.customer_id",
+        "bridge_account_merge"
+      ],
+      "bridge-account-merge": [
+        "bridge_account_merge",
+        "bridge_account_merge.merged_from_id",
+        "bridge_account_merge.merged_to_id",
+        "bridge_account_merge.merged_at",
+        "dim_account.customer_id",
+        "fact_order.account_sk"
+      ],
+      "customer-count": [
+        "dim_account.customer_id",
+        "bridge_account_merge.merged_from_id",
+        "bridge_account_merge.merged_to_id",
+        "bridge_account_merge.merged_at"
+      ],
+      "dim-product": [
+        "dim_product",
+        "dim_product.product_name",
+        "dim_product.brand",
+        "fact_order_line.item_type"
+      ],
+      "product-id": [
+        "dim_product.product_id",
+        "dim_product.product_sk"
+      ],
+      "product-sk": [
+        "dim_product.product_sk",
+        "dim_product.valid_from",
+        "dim_product.valid_to",
+        "fact_order_line.product_sk",
+        "fact_shipment_line.product_sk",
+        "fact_return.product_sk"
+      ],
+      "category": [
+        "dim_product.category",
+        "dim_product.product_sk",
+        "fact_shipment_line.product_sk",
+        "fact_shipment_line.item_type",
+        "fact_return.shipment_line_id"
+      ],
+      "fact-order": [
+        "fact_order",
+        "fact_order.order_id",
+        "fact_order.order_status"
+      ],
+      "order-date": [
+        "fact_order.order_date",
+        "fact_order.ordered_at"
+      ],
+      "order-status": [
+        "fact_order.order_status",
+        "fact_order_line.order_id"
+      ],
+      "completed-order": [
+        "fact_order.order_status",
+        "fact_order.order_date",
+        "fact_order.order_id"
+      ],
+      "fact-order-line": [
+        "fact_order_line",
+        "fact_order_line.order_id",
+        "fact_order_line.line_no",
+        "fact_shipment_line.order_id",
+        "fact_shipment_line.line_no"
+      ],
+      "item-type": [
+        "fact_order_line.item_type",
+        "fact_shipment_line.item_type"
+      ],
+      "service-code": [
+        "fact_order_line.service_code",
+        "fact_shipment_line.service_code",
+        "fact_shipment_line.product_sk"
+      ],
+      "ordered-qty": [
+        "fact_order_line.ordered_qty",
+        "fact_order.order_status",
+        "fact_shipment_line.shipped_qty"
+      ],
+      "unit-price-excl-tax": [
+        "fact_order_line.unit_price_excl_tax",
+        "fact_shipment_line.unit_price_excl_tax",
+        "fact_shipment_line.shipped_qty"
+      ],
+      "member-order": [
+        "fact_order.account_sk",
+        "fact_order.order_status",
+        "dim_account.account_sk",
+        "bridge_account_merge"
+      ],
+      "guest-purchase": [
+        "fact_order.account_sk",
+        "fact_order.order_id",
+        "fact_order.order_status",
+        "fact_order.guest_email"
+      ],
+      "purchase-count": [
+        "fact_order.order_id",
+        "fact_order.order_status",
+        "fact_order.order_date",
+        "fact_order.account_sk",
+        "bridge_account_merge"
+      ],
+      "guest-purchase-share": [
+        "fact_order.order_date",
+        "fact_order.order_status",
+        "fact_order.account_sk",
+        "fact_order.order_id"
+      ],
+      "first-purchase": [
+        "fact_order.ordered_at",
+        "fact_order.order_id",
+        "fact_order.order_status",
+        "fact_order.account_sk",
+        "dim_account.customer_id",
+        "bridge_account_merge"
+      ],
+      "new-customer": [
+        "fact_order.order_date",
+        "fact_order.ordered_at",
+        "fact_order.order_id",
+        "fact_order.order_status",
+        "dim_account.registered_at",
+        "bridge_account_merge"
+      ],
+      "second-purchase": [
+        "fact_order.ordered_at",
+        "fact_order.order_id",
+        "fact_order.order_status",
+        "fact_order.account_sk",
+        "bridge_account_merge"
+      ],
+      "second-purchase-rate": [
+        "fact_order.order_date",
+        "fact_order.ordered_at",
+        "fact_order.order_id",
+        "fact_order.order_status",
+        "fact_order.account_sk",
+        "dim_account.customer_id",
+        "bridge_account_merge"
+      ],
+      "dim-coupon": [
+        "dim_coupon",
+        "dim_coupon.coupon_code",
+        "dim_coupon.campaign_name",
+        "dim_coupon.start_date",
+        "dim_coupon.end_date",
+        "dim_coupon.coupon_sk",
+        "fact_order.coupon_sk"
+      ],
+      "coupon-discount-excl-tax": [
+        "fact_order.coupon_discount_excl_tax",
+        "fact_order.order_id"
+      ],
+      "point-discount-excl-tax": [
+        "fact_order.point_discount_excl_tax",
+        "fact_order.order_id"
+      ],
+      "allocated-discount-excl-tax": [
+        "fact_shipment_line.allocated_discount_excl_tax",
+        "fact_order.coupon_discount_excl_tax",
+        "fact_order.point_discount_excl_tax"
+      ],
+      "fact-shipment-line": [
+        "fact_shipment_line",
+        "fact_shipment_line.shipment_line_id",
+        "fact_shipment_line.shipment_id",
+        "fact_return.shipment_line_id"
+      ],
+      "shipment-id": [
+        "fact_shipment_line.shipment_id"
+      ],
+      "split-shipment": [
+        "fact_shipment_line.order_id",
+        "fact_shipment_line.line_no",
+        "fact_shipment_line.shipment_id"
+      ],
+      "shipment-date": [
+        "fact_shipment_line.shipment_date",
+        "fact_shipment_line.shipped_at"
+      ],
+      "shipped-qty": [
+        "fact_shipment_line.shipped_qty",
+        "fact_shipment_line.shipment_date",
+        "fact_shipment_line.item_type",
+        "fact_shipment_line.product_sk"
+      ],
+      "shipping-fee-excl-tax": [
+        "fact_order.shipping_fee_excl_tax",
+        "fact_order.order_id"
+      ],
+      "sales-excl-tax": [
+        "fact_shipment_line.shipment_date",
+        "fact_shipment_line.shipment_line_id",
+        "fact_shipment_line.shipped_qty",
+        "fact_shipment_line.unit_price_excl_tax",
+        "fact_shipment_line.allocated_discount_excl_tax",
+        "fact_return.shipment_line_id",
+        "fact_return.returned_at",
+        "fact_return.refund_excl_tax"
+      ],
+      "category-sales": [
+        "fact_shipment_line.item_type",
+        "fact_shipment_line.product_sk",
+        "dim_product.product_sk",
+        "dim_product.category",
+        "fact_shipment_line.shipment_date",
+        "fact_shipment_line.shipped_qty",
+        "fact_shipment_line.unit_price_excl_tax",
+        "fact_shipment_line.allocated_discount_excl_tax",
+        "fact_return.shipment_line_id",
+        "fact_return.refund_excl_tax",
+        "fact_return.returned_at"
+      ],
+      "fact-return": [
+        "fact_return",
+        "fact_return.return_line_id",
+        "fact_return.return_id",
+        "fact_return.shipment_line_id"
+      ],
+      "return-id": [
+        "fact_return.return_id",
+        "fact_return.order_id"
+      ],
+      "return-date": [
+        "fact_return.return_date",
+        "fact_return.returned_at",
+        "fact_shipment_line.shipment_date"
+      ],
+      "return-type": [
+        "fact_return.return_type",
+        "fact_return.refund_excl_tax"
+      ],
+      "returned-qty": [
+        "fact_return.returned_qty",
+        "fact_return.shipment_line_id",
+        "fact_shipment_line.shipped_qty"
+      ],
+      "refund-quantity": [
+        "fact_return.return_type",
+        "fact_return.returned_qty",
+        "fact_return.shipment_line_id",
+        "fact_return.product_sk",
+        "dim_product.product_id"
+      ],
+      "refund-excl-tax": [
+        "fact_return.refund_excl_tax",
+        "fact_return.returned_at",
+        "fact_return.shipment_line_id",
+        "fact_shipment_line.shipment_line_id",
+        "fact_shipment_line.shipment_date"
+      ],
+      "return-rate": [
+        "fact_shipment_line.shipment_date",
+        "fact_shipment_line.item_type",
+        "fact_shipment_line.shipment_line_id",
+        "fact_shipment_line.shipped_qty",
+        "fact_return.shipment_line_id",
+        "fact_return.returned_at",
+        "fact_return.return_type",
+        "fact_return.returned_qty"
+      ]
+    },
+    "synonym": {
+      "business-date": "dim-date",
+      "member-account": "dim-account",
+      "account-consolidation": "bridge-account-merge",
+      "product-category": "category",
+      "guest-checkout": "guest-purchase",
+      "completed-order-count": "purchase-count",
+      "second-order-purchase": "second-purchase",
+      "second-purchase-conversion": "second-purchase-rate",
+      "net-sales-excl-tax": "sales-excl-tax",
+      "quantity-return-rate": "return-rate"
+    }
+  }
+}

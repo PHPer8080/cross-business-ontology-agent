@@ -1,0 +1,14 @@
+{
+  "criteria": {
+    "numeric_accuracy": 1.0,
+    "analysis_execution": 1.0,
+    "tool_call_integrity": 1.0,
+    "agent_completion": 1.0
+  },
+  "customMetrics": {
+    "numeric_accuracy": {"codeConfig": {"name": "eval.metrics.development_numeric_accuracy"}},
+    "analysis_execution": {"codeConfig": {"name": "eval.metrics.analysis_execution"}},
+    "tool_call_integrity": {"codeConfig": {"name": "eval.metrics.tool_call_integrity"}},
+    "agent_completion": {"codeConfig": {"name": "eval.metrics.agent_completion"}}
+  }
+}

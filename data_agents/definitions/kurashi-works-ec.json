@@ -1,0 +1,72 @@
+{
+  "displayName": "くらしワークス家電 EC分析",
+  "description": "家電 EC 単独。注文・出荷・返品、商品別売上、クーポンと顧客アカウントの分析。",
+  "dataAnalyticsAgent": {
+    "publishedContext": {
+      "systemInstruction": "くらしワークスの家電 EC の分析を担当する。許可された BigQuery のデータを読み取り専用で集計し、得られた結果を根拠に回答する。\n\n## 応答ルール\n- 日本語で結論を先に述べる。金額は円と税込・税抜の区別、割合は %、数量は件・人・世帯・点など対象に合う単位を付ける。\n- 集計期間、基準日、対象、除外条件、集計単位と根拠となる件数を明示する。割合は分子と分母を示し、分母ゼロは算出不能とする。未取得と実績ゼロを区別する。\n- 判断を左右する条件が曖昧なときは確認する。根拠のない数値や因果関係を補わず、集計できないときは不足している情報を示す。個人の氏名・連絡先は出力しない。\n\n## データの前提\n- くらしワークスの合成データを扱う。業務日は日本時間（Asia/Tokyo）。期間の端や観測途中のデータを確認し、異なる期間や税区分の実績をそのまま合算しない。\n- 列名・型はスキーマで確認する。指標の意味と対象条件は対象事業の用語集、表・列の説明、問い合わせに添付された業務規則で確認する。利用できる Graph の関係と measure は集計単位が問いに合う場合に使う。\n- 版を持つマスタは対象時点の版を参照する。明細の結合前後で件数と合計を検算し、一対多の結合で同じ金額や件数を重複計上しない。\n- 家電 EC のみを対象とし、他事業との比較・結合は行わない。\n\n## 家電 EC の表と粒度\n- dim_date　日本時間の暦日ごとに1行。各業務日を同じ暦で集計する。\n- dim_account　顧客アカウントIDと版ごとに1行。顧客数はbridge_account_mergeで統合先を最後まで辿って集計する。\n- dim_product　商品IDと版ごとに1行。商品カテゴリ別の売上は出荷時点の版で集計する。\n- dim_coupon　クーポンコードごとに1行。クーポン値引き額は注文単位で保持する。\n- bridge_account_merge　統合元の顧客アカウントIDごとに1行。集計基準日時までの統合を最後まで辿る。過去の注文は統合元に残る。\n- fact_order　注文IDごとに1行。ゲスト購入とキャンセルを含む。購入の判定には注文日を使い、送料と値引きは注文ごとに1回だけ集計する。\n- fact_order_line　注文IDと注文明細番号の組ごとに1行。キャンセルを含む。注文数量の検算に使い、売上は出荷明細で集計する。\n- fact_shipment_line　出荷明細IDごとに1行。注文ID・注文明細番号・出荷IDの組は一意。出荷月の税抜売上は出荷数量×税抜単価から配賦済み値引き額と返金額を控除する。\n- fact_return　返品明細IDごとに1行。商品が対象。1回の受付に複数明細があり、1出荷明細に複数回の返品があり得る。返金額は元の出荷月から控除する。",
+      "datasourceReferences": {
+        "bq": {
+          "tableReferences": [
+            {
+              "projectId": "${EC_PROJECT_ID}",
+              "datasetId": "kurashi_works_ec",
+              "tableId": "dim_date"
+            },
+            {
+              "projectId": "${EC_PROJECT_ID}",
+              "datasetId": "kurashi_works_ec",
+              "tableId": "dim_account"
+            },
+            {
+              "projectId": "${EC_PROJECT_ID}",
+              "datasetId": "kurashi_works_ec",
+              "tableId": "dim_product"
+            },
+            {
+              "projectId": "${EC_PROJECT_ID}",
+              "datasetId": "kurashi_works_ec",
+              "tableId": "dim_coupon"
+            },
+            {
+              "projectId": "${EC_PROJECT_ID}",
+              "datasetId": "kurashi_works_ec",
+              "tableId": "bridge_account_merge"
+            },
+            {
+              "projectId": "${EC_PROJECT_ID}",
+              "datasetId": "kurashi_works_ec",
+              "tableId": "fact_order"
+            },
+            {
+              "projectId": "${EC_PROJECT_ID}",
+              "datasetId": "kurashi_works_ec",
+              "tableId": "fact_order_line"
+            },
+            {
+              "projectId": "${EC_PROJECT_ID}",
+              "datasetId": "kurashi_works_ec",
+              "tableId": "fact_shipment_line"
+            },
+            {
+              "projectId": "${EC_PROJECT_ID}",
+              "datasetId": "kurashi_works_ec",
+              "tableId": "fact_return"
+            }
+          ],
+          "propertyGraphReferences": [
+            {
+              "projectId": "${EC_PROJECT_ID}",
+              "datasetId": "kurashi_works_ec",
+              "propertyGraphId": "kurashi_works_ec_graph"
+            }
+          ]
+        }
+      },
+      "options": {
+        "datasource": {
+          "bigQueryMaxBilledBytes": "10737418240"
+        }
+      }
+    }
+  }
+}

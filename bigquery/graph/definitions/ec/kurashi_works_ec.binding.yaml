@@ -1,0 +1,268 @@
+binding: kurashi_works_ec_graph
+ontology: kurashi_works_ec
+target:
+  backend: bigquery
+  project: ${PROJECT_ID}
+  dataset: kurashi_works_ec
+entities:
+- name: dim_date
+  source: dim_date
+  properties:
+  - name: calendar_date
+    column: calendar_date
+  - name: year
+    column: year
+  - name: month
+    column: month
+  - name: month_start_date
+    column: month_start_date
+  - name: day_of_week
+    column: day_of_week
+- name: dim_account
+  source: dim_account
+  properties:
+  - name: account_sk
+    column: account_sk
+  - name: customer_id
+    column: customer_id
+  - name: registered_at
+    column: registered_at
+  - name: valid_from
+    column: valid_from
+  - name: valid_to
+    column: valid_to
+- name: dim_product
+  source: dim_product
+  properties:
+  - name: product_sk
+    column: product_sk
+  - name: product_id
+    column: product_id
+  - name: product_name
+    column: product_name
+  - name: category
+    column: category
+  - name: brand
+    column: brand
+  - name: dim_product_valid_from
+    column: valid_from
+  - name: dim_product_valid_to
+    column: valid_to
+- name: dim_coupon
+  source: dim_coupon
+  properties:
+  - name: coupon_sk
+    column: coupon_sk
+  - name: coupon_code
+    column: coupon_code
+  - name: campaign_name
+    column: campaign_name
+  - name: start_date
+    column: start_date
+  - name: end_date
+    column: end_date
+- name: fact_order
+  source: fact_order
+  properties:
+  - name: order_id
+    column: order_id
+  - name: order_date
+    column: order_date
+  - name: fact_order_account_sk
+    column: account_sk
+  - name: fact_order_coupon_sk
+    column: coupon_sk
+  - name: ordered_at
+    column: ordered_at
+  - name: order_status
+    column: order_status
+  - name: shipping_fee_excl_tax
+    column: shipping_fee_excl_tax
+  - name: coupon_discount_excl_tax
+    column: coupon_discount_excl_tax
+  - name: point_discount_excl_tax
+    column: point_discount_excl_tax
+- name: fact_order_line
+  source: fact_order_line
+  properties:
+  - name: fact_order_line_order_id
+    column: order_id
+  - name: line_no
+    column: line_no
+  - name: fact_order_line_order_date
+    column: order_date
+  - name: fact_order_line_account_sk
+    column: account_sk
+  - name: fact_order_line_product_sk
+    column: product_sk
+  - name: item_type
+    column: item_type
+  - name: service_code
+    column: service_code
+  - name: ordered_qty
+    column: ordered_qty
+  - name: unit_price_excl_tax
+    column: unit_price_excl_tax
+- name: fact_shipment_line
+  source: fact_shipment_line
+  properties:
+  - name: shipment_line_id
+    column: shipment_line_id
+  - name: shipment_id
+    column: shipment_id
+  - name: fact_shipment_line_order_id
+    column: order_id
+  - name: fact_shipment_line_line_no
+    column: line_no
+  - name: shipment_date
+    column: shipment_date
+  - name: fact_shipment_line_account_sk
+    column: account_sk
+  - name: fact_shipment_line_product_sk
+    column: product_sk
+  - name: shipped_at
+    column: shipped_at
+  - name: fact_shipment_line_item_type
+    column: item_type
+  - name: fact_shipment_line_service_code
+    column: service_code
+  - name: shipped_qty
+    column: shipped_qty
+  - name: fact_shipment_line_unit_price_excl_tax
+    column: unit_price_excl_tax
+  - name: allocated_discount_excl_tax
+    column: allocated_discount_excl_tax
+- name: fact_return
+  source: fact_return
+  properties:
+  - name: return_line_id
+    column: return_line_id
+  - name: return_id
+    column: return_id
+  - name: fact_return_shipment_line_id
+    column: shipment_line_id
+  - name: fact_return_order_id
+    column: order_id
+  - name: return_date
+    column: return_date
+  - name: fact_return_account_sk
+    column: account_sk
+  - name: fact_return_product_sk
+    column: product_sk
+  - name: returned_at
+    column: returned_at
+  - name: return_type
+    column: return_type
+  - name: returned_qty
+    column: returned_qty
+  - name: refund_excl_tax
+    column: refund_excl_tax
+relationships:
+- name: ordered_by
+  source: fact_order
+  from_columns:
+  - order_id
+  to_columns:
+  - account_sk
+  properties:
+  - name: order_id
+    column: order_id
+- name: uses_coupon
+  source: fact_order
+  from_columns:
+  - order_id
+  to_columns:
+  - coupon_sk
+  properties:
+  - name: order_id
+    column: order_id
+- name: ordered_on
+  source: fact_order
+  from_columns:
+  - order_id
+  to_columns:
+  - order_date
+  properties:
+  - name: order_id
+    column: order_id
+- name: line_of_order
+  source: fact_order_line
+  from_columns:
+  - order_id
+  - line_no
+  to_columns:
+  - order_id
+  properties:
+  - name: order_id
+    column: order_id
+  - name: line_no
+    column: line_no
+- name: ordered_product
+  source: fact_order_line
+  from_columns:
+  - order_id
+  - line_no
+  to_columns:
+  - product_sk
+  properties:
+  - name: order_id
+    column: order_id
+  - name: line_no
+    column: line_no
+- name: ships_order_line
+  source: fact_shipment_line
+  from_columns:
+  - shipment_line_id
+  to_columns:
+  - order_id
+  - line_no
+  properties:
+  - name: shipment_line_id
+    column: shipment_line_id
+- name: shipped_product
+  source: fact_shipment_line
+  from_columns:
+  - shipment_line_id
+  to_columns:
+  - product_sk
+  properties:
+  - name: shipment_line_id
+    column: shipment_line_id
+- name: shipped_on
+  source: fact_shipment_line
+  from_columns:
+  - shipment_line_id
+  to_columns:
+  - shipment_date
+  properties:
+  - name: shipment_line_id
+    column: shipment_line_id
+- name: returns_shipment_line
+  source: fact_return
+  from_columns:
+  - return_line_id
+  to_columns:
+  - shipment_line_id
+  properties:
+  - name: return_line_id
+    column: return_line_id
+- name: returned_on
+  source: fact_return
+  from_columns:
+  - return_line_id
+  to_columns:
+  - return_date
+  properties:
+  - name: return_line_id
+    column: return_line_id
+- name: merged_into
+  source: bridge_account_merge
+  from_columns:
+  - merged_from_id
+  to_columns:
+  - merged_to_id
+  properties:
+  - name: merged_at
+    column: merged_at
+  - name: merged_from_id
+    column: merged_from_id

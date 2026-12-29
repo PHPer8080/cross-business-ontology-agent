@@ -1,0 +1,284 @@
+ontology: kurashi_works_moving
+entities:
+- name: dim_branch
+  description: 支店コードと版ごとに1行。作業実績は担当支店に集計する。
+  keys:
+    primary:
+    - branch_sk
+  properties:
+  - name: branch_code
+    type: string
+  - name: branch_name
+    type: string
+  - name: branch_sk
+    type: integer
+  - name: branch_valid_from
+    type: timestamp
+  - name: branch_valid_to
+    type: timestamp
+  - name: successor_branch_code
+    type: string
+- name: dim_date
+  description: 日本時間の暦日ごとに1行。各業務日を同じ暦で集計する。
+  keys:
+    primary:
+    - calendar_date
+  properties:
+  - name: calendar_date
+    type: date
+  - name: day_of_week
+    type: integer
+  - name: month
+    type: integer
+  - name: month_start_date
+    type: date
+  - name: year
+    type: integer
+- name: dim_household
+  description: 世帯IDと版ごとに1行。世帯数は世帯IDで重複を除く。
+  keys:
+    primary:
+    - household_sk
+  properties:
+  - name: household_id
+    type: string
+  - name: household_sk
+    type: integer
+  - name: registered_date
+    type: date
+  - name: registered_prefecture
+    type: string
+  - name: valid_from
+    type: timestamp
+  - name: valid_to
+    type: timestamp
+- name: dim_member
+  description: 世帯員IDごとに1行。所属世帯はbridge_household_memberの所属期間で判定する。
+  keys:
+    primary:
+    - member_sk
+  properties:
+  - name: birth_year
+    type: integer
+  - name: household_member_id
+    type: string
+  - name: member_sk
+    type: integer
+- name: dim_plan
+  description: プランコードごとに1行。最終見積と成約でプランが異なる場合がある。
+  keys:
+    primary:
+    - plan_sk
+  properties:
+  - name: plan_code
+    type: string
+  - name: plan_name
+    type: string
+  - name: plan_sk
+    type: integer
+- name: dim_worker
+  description: 作業員IDと版ごとに1行。作業員数は作業日の所属区分を確認して作業員IDで数える。
+  keys:
+    primary:
+    - worker_sk
+  properties:
+  - name: affiliation
+    type: string
+  - name: home_branch_code
+    type: string
+  - name: worker_id
+    type: string
+  - name: worker_sk
+    type: integer
+  - name: worker_valid_from
+    type: timestamp
+  - name: worker_valid_to
+    type: timestamp
+- name: fact_contract
+  description: 契約番号ごとに1行。成約後のキャンセルを含む。売上は作業完了分の税込基本料金と税込オプション料金を作業日に計上する。
+  keys:
+    primary:
+    - contract_id
+  properties:
+  - name: base_fee_incl_tax
+    type: numeric
+  - name: cancelled_date
+    type: date
+  - name: contract_date
+    type: date
+  - name: contract_household_sk
+    type: integer
+  - name: contract_id
+    type: string
+  - name: contract_plan_sk
+    type: integer
+  - name: contract_quote_id
+    type: string
+  - name: contract_status
+    type: string
+  - name: contract_type
+    type: string
+  - name: contracted_at
+    type: timestamp
+  - name: destination_prefecture
+    type: string
+  - name: has_option
+    type: boolean
+  - name: option_fee_incl_tax
+    type: numeric
+  - name: original_work_date
+    type: date
+  - name: service_branch_sk
+    type: integer
+  - name: tax_amount
+    type: numeric
+  - name: user_member_sk
+    type: integer
+  - name: work_date
+    type: date
+  - name: work_household_sk
+    type: integer
+- name: fact_quote
+  description: 見積番号ごとに最終版を1行保持する。未成約も含め、成約率は最終見積の見積日とプランで集計する。
+  keys:
+    primary:
+    - quote_id
+  properties:
+  - name: quote_amount_incl_tax
+    type: numeric
+  - name: quote_date
+    type: date
+  - name: quote_household_sk
+    type: integer
+  - name: quote_id
+    type: string
+  - name: quote_plan_sk
+    type: integer
+  - name: revision_no
+    type: integer
+relationships:
+- name: bridge_household_member
+  description: 世帯ID・世帯員ID・所属開始日時ごとに1行。同時に所属できる世帯は1つ。転出入の判定には所属期間を使う。
+  from: dim_household
+  to: dim_member
+  properties:
+  - name: valid_from
+    type: timestamp
+  - name: valid_to
+    type: timestamp
+  - name: relationship_code
+    type: string
+  keys:
+    additional:
+    - valid_from
+- name: contract_to_contract_household
+  description: 成約日時点の世帯。dim_household.household_skに対応する。
+  from: fact_contract
+  to: dim_household
+  properties:
+  - name: contract_id
+    type: string
+  keys:
+    primary:
+    - contract_id
+- name: contract_to_plan
+  description: 成約プラン。dim_plan.plan_skに対応する。
+  from: fact_contract
+  to: dim_plan
+  properties:
+  - name: contract_id
+    type: string
+  keys:
+    primary:
+    - contract_id
+- name: contract_to_quote
+  description: 見積番号。fact_quote.quote_idに対応し、1見積につき最大1契約。
+  from: fact_contract
+  to: fact_quote
+  properties:
+  - name: contract_id
+    type: string
+  keys:
+    primary:
+    - contract_id
+- name: contract_to_service_branch
+  description: 作業日時点の担当支店。dim_branch.branch_skに対応する。
+  from: fact_contract
+  to: dim_branch
+  properties:
+  - name: contract_id
+    type: string
+  keys:
+    primary:
+    - contract_id
+- name: contract_to_user_member
+  description: 利用者の世帯員。個人契約では契約者、法人契約では転勤する社員。dim_member.member_skに対応する。
+  from: fact_contract
+  to: dim_member
+  properties:
+  - name: contract_id
+    type: string
+  keys:
+    primary:
+    - contract_id
+- name: contract_to_work_date
+  description: 作業日。作業完了時は実績日、それ以外は最終予定日。dim_date.calendar_dateに対応する。
+  from: fact_contract
+  to: dim_date
+  properties:
+  - name: contract_id
+    type: string
+  keys:
+    primary:
+    - contract_id
+- name: contract_to_work_household
+  description: 作業日時点の世帯。dim_household.household_skに対応する。
+  from: fact_contract
+  to: dim_household
+  properties:
+  - name: contract_id
+    type: string
+  keys:
+    primary:
+    - contract_id
+- name: fact_assignment
+  description: 作業完了した契約と作業員の組ごとに1行。協力会社のみの作業を含む。複数人での作業は契約番号の重複を除いて数える。
+  from: fact_contract
+  to: dim_worker
+  properties:
+  - name: work_date
+    type: date
+  - name: service_branch_sk
+    type: integer
+  - name: home_branch_sk
+    type: integer
+- name: quote_to_household
+  description: 見積日時点の世帯。dim_household.household_skに対応する。
+  from: fact_quote
+  to: dim_household
+  properties:
+  - name: quote_id
+    type: string
+  keys:
+    primary:
+    - quote_id
+- name: quote_to_plan
+  description: 最終見積のプラン。dim_plan.plan_skに対応する。
+  from: fact_quote
+  to: dim_plan
+  properties:
+  - name: quote_id
+    type: string
+  keys:
+    primary:
+    - quote_id
+- name: quote_to_quote_date
+  description: 最終見積の見積日。dim_date.calendar_dateに対応する。
+  from: fact_quote
+  to: dim_date
+  properties:
+  - name: quote_id
+    type: string
+  keys:
+    primary:
+    - quote_id

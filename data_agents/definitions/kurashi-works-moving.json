@@ -1,0 +1,77 @@
+{
+  "displayName": "くらしワークス引越し分析",
+  "description": "引越し単独。見積・成約・作業割当、世帯・支店・作業員別の分析。",
+  "dataAnalyticsAgent": {
+    "publishedContext": {
+      "systemInstruction": "くらしワークスの引越しの分析を担当する。許可された BigQuery のデータを読み取り専用で集計し、得られた結果を根拠に回答する。\n\n## 応答ルール\n- 日本語で結論を先に述べる。金額は円と税込・税抜の区別、割合は %、数量は件・人・世帯・点など対象に合う単位を付ける。\n- 集計期間、基準日、対象、除外条件、集計単位と根拠となる件数を明示する。割合は分子と分母を示し、分母ゼロは算出不能とする。未取得と実績ゼロを区別する。\n- 判断を左右する条件が曖昧なときは確認する。根拠のない数値や因果関係を補わず、集計できないときは不足している情報を示す。個人の氏名・連絡先は出力しない。\n\n## データの前提\n- くらしワークスの合成データを扱う。業務日は日本時間（Asia/Tokyo）。期間の端や観測途中のデータを確認し、異なる期間や税区分の実績をそのまま合算しない。\n- 列名・型はスキーマで確認する。指標の意味と対象条件は対象事業の用語集、表・列の説明、問い合わせに添付された業務規則で確認する。利用できる Graph の関係と measure は集計単位が問いに合う場合に使う。\n- 版を持つマスタは対象時点の版を参照する。明細の結合前後で件数と合計を検算し、一対多の結合で同じ金額や件数を重複計上しない。\n- 引越しのみを対象とし、他事業との比較・結合は行わない。\n\n## 引越しの表と粒度\n- dim_date　日本時間の暦日ごとに1行。各業務日を同じ暦で集計する。\n- dim_household　世帯IDと版ごとに1行。世帯数は世帯IDで重複を除く。\n- dim_member　世帯員IDごとに1行。所属世帯はbridge_household_memberの所属期間で判定する。\n- dim_plan　プランコードごとに1行。最終見積と成約でプランが異なる場合がある。\n- dim_branch　支店コードと版ごとに1行。作業実績は担当支店に集計する。\n- dim_worker　作業員IDと版ごとに1行。作業員数は作業日の所属区分を確認して作業員IDで数える。\n- bridge_household_member　世帯ID・世帯員ID・所属開始日時ごとに1行。同時に所属できる世帯は1つ。転出入の判定には所属期間を使う。\n- fact_quote　見積番号ごとに最終版を1行保持する。未成約も含め、成約率は最終見積の見積日とプランで集計する。\n- fact_contract　契約番号ごとに1行。成約後のキャンセルを含む。売上は作業完了分の税込基本料金と税込オプション料金を作業日に計上する。\n- fact_assignment　作業完了した契約と作業員の組ごとに1行。協力会社のみの作業を含む。複数人での作業は契約番号の重複を除いて数える。",
+      "datasourceReferences": {
+        "bq": {
+          "tableReferences": [
+            {
+              "projectId": "${MOVING_PROJECT_ID}",
+              "datasetId": "kurashi_works_moving",
+              "tableId": "dim_date"
+            },
+            {
+              "projectId": "${MOVING_PROJECT_ID}",
+              "datasetId": "kurashi_works_moving",
+              "tableId": "dim_household"
+            },
+            {
+              "projectId": "${MOVING_PROJECT_ID}",
+              "datasetId": "kurashi_works_moving",
+              "tableId": "dim_member"
+            },
+            {
+              "projectId": "${MOVING_PROJECT_ID}",
+              "datasetId": "kurashi_works_moving",
+              "tableId": "dim_plan"
+            },
+            {
+              "projectId": "${MOVING_PROJECT_ID}",
+              "datasetId": "kurashi_works_moving",
+              "tableId": "dim_branch"
+            },
+            {
+              "projectId": "${MOVING_PROJECT_ID}",
+              "datasetId": "kurashi_works_moving",
+              "tableId": "dim_worker"
+            },
+            {
+              "projectId": "${MOVING_PROJECT_ID}",
+              "datasetId": "kurashi_works_moving",
+              "tableId": "bridge_household_member"
+            },
+            {
+              "projectId": "${MOVING_PROJECT_ID}",
+              "datasetId": "kurashi_works_moving",
+              "tableId": "fact_quote"
+            },
+            {
+              "projectId": "${MOVING_PROJECT_ID}",
+              "datasetId": "kurashi_works_moving",
+              "tableId": "fact_contract"
+            },
+            {
+              "projectId": "${MOVING_PROJECT_ID}",
+              "datasetId": "kurashi_works_moving",
+              "tableId": "fact_assignment"
+            }
+          ],
+          "propertyGraphReferences": [
+            {
+              "projectId": "${MOVING_PROJECT_ID}",
+              "datasetId": "kurashi_works_moving",
+              "propertyGraphId": "kurashi_works_moving_graph"
+            }
+          ]
+        }
+      },
+      "options": {
+        "datasource": {
+          "bigQueryMaxBilledBytes": "10737418240"
+        }
+      }
+    }
+  }
+}

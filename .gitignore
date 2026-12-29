@@ -45,14 +45,14 @@ application_default_credentials.json
 .python-version
 
 # Editor / IDE / agent local config
-.agents/
+/AGENTS.md
+/.agents/
+.codex/
 .cursor/
 
-# Claude Code
-.claude/
-
-# Editor / local tooling / project instructions
+# Editor / local tooling
 .vscode/
 .pre-commit-config.yaml
-CLAUDE.md
-AGENTS.md
+
+# 設計メモ（公開しない）
+docs/

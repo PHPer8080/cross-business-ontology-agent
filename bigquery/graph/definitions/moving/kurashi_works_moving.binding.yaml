@@ -1,0 +1,256 @@
+binding: kurashi_works_moving_graph
+ontology: kurashi_works_moving
+target:
+  backend: bigquery
+  project: ${PROJECT_ID}
+  dataset: kurashi_works_moving
+entities:
+- name: dim_branch
+  source: dim_branch
+  properties:
+  - name: branch_code
+    column: branch_code
+  - name: branch_name
+    column: branch_name
+  - name: branch_sk
+    column: branch_sk
+  - name: branch_valid_from
+    column: valid_from
+  - name: branch_valid_to
+    column: valid_to
+  - name: successor_branch_code
+    column: successor_branch_code
+- name: dim_date
+  source: dim_date
+  properties:
+  - name: calendar_date
+    column: calendar_date
+  - name: day_of_week
+    column: day_of_week
+  - name: month
+    column: month
+  - name: month_start_date
+    column: month_start_date
+  - name: year
+    column: year
+- name: dim_household
+  source: dim_household
+  properties:
+  - name: household_id
+    column: household_id
+  - name: household_sk
+    column: household_sk
+  - name: registered_date
+    column: registered_date
+  - name: registered_prefecture
+    column: registered_prefecture
+  - name: valid_from
+    column: valid_from
+  - name: valid_to
+    column: valid_to
+- name: dim_member
+  source: dim_member
+  properties:
+  - name: birth_year
+    column: birth_year
+  - name: household_member_id
+    column: household_member_id
+  - name: member_sk
+    column: member_sk
+- name: dim_plan
+  source: dim_plan
+  properties:
+  - name: plan_code
+    column: plan_code
+  - name: plan_name
+    column: plan_name
+  - name: plan_sk
+    column: plan_sk
+- name: dim_worker
+  source: dim_worker
+  properties:
+  - name: affiliation
+    column: affiliation
+  - name: home_branch_code
+    column: home_branch_code
+  - name: worker_id
+    column: worker_id
+  - name: worker_sk
+    column: worker_sk
+  - name: worker_valid_from
+    column: valid_from
+  - name: worker_valid_to
+    column: valid_to
+- name: fact_contract
+  source: fact_contract
+  properties:
+  - name: base_fee_incl_tax
+    column: base_fee_incl_tax
+  - name: cancelled_date
+    column: cancelled_date
+  - name: contract_date
+    column: contract_date
+  - name: contract_household_sk
+    column: contract_household_sk
+  - name: contract_id
+    column: contract_id
+  - name: contract_plan_sk
+    column: plan_sk
+  - name: contract_quote_id
+    column: quote_id
+  - name: contract_status
+    column: contract_status
+  - name: contract_type
+    column: contract_type
+  - name: contracted_at
+    column: contracted_at
+  - name: destination_prefecture
+    column: destination_prefecture
+  - name: has_option
+    column: has_option
+  - name: option_fee_incl_tax
+    column: option_fee_incl_tax
+  - name: original_work_date
+    column: original_work_date
+  - name: service_branch_sk
+    column: service_branch_sk
+  - name: tax_amount
+    column: tax_amount
+  - name: user_member_sk
+    column: user_member_sk
+  - name: work_date
+    column: work_date
+  - name: work_household_sk
+    column: work_household_sk
+- name: fact_quote
+  source: fact_quote
+  properties:
+  - name: quote_amount_incl_tax
+    column: quote_amount_incl_tax
+  - name: quote_date
+    column: quote_date
+  - name: quote_household_sk
+    column: household_sk
+  - name: quote_id
+    column: quote_id
+  - name: quote_plan_sk
+    column: plan_sk
+  - name: revision_no
+    column: revision_no
+relationships:
+- name: bridge_household_member
+  source: bridge_household_member
+  from_columns:
+  - household_id
+  to_columns:
+  - household_member_id
+  properties:
+  - name: valid_from
+    column: valid_from
+  - name: valid_to
+    column: valid_to
+  - name: relationship_code
+    column: relationship_code
+- name: contract_to_contract_household
+  source: fact_contract
+  from_columns:
+  - contract_id
+  to_columns:
+  - contract_household_sk
+  properties:
+  - name: contract_id
+    column: contract_id
+- name: contract_to_plan
+  source: fact_contract
+  from_columns:
+  - contract_id
+  to_columns:
+  - plan_sk
+  properties:
+  - name: contract_id
+    column: contract_id
+- name: contract_to_quote
+  source: fact_contract
+  from_columns:
+  - contract_id
+  to_columns:
+  - quote_id
+  properties:
+  - name: contract_id
+    column: contract_id
+- name: contract_to_service_branch
+  source: fact_contract
+  from_columns:
+  - contract_id
+  to_columns:
+  - service_branch_sk
+  properties:
+  - name: contract_id
+    column: contract_id
+- name: contract_to_user_member
+  source: fact_contract
+  from_columns:
+  - contract_id
+  to_columns:
+  - user_member_sk
+  properties:
+  - name: contract_id
+    column: contract_id
+- name: contract_to_work_date
+  source: fact_contract
+  from_columns:
+  - contract_id
+  to_columns:
+  - work_date
+  properties:
+  - name: contract_id
+    column: contract_id
+- name: contract_to_work_household
+  source: fact_contract
+  from_columns:
+  - contract_id
+  to_columns:
+  - work_household_sk
+  properties:
+  - name: contract_id
+    column: contract_id
+- name: fact_assignment
+  source: fact_assignment
+  from_columns:
+  - contract_id
+  to_columns:
+  - worker_sk
+  properties:
+  - name: work_date
+    column: work_date
+  - name: service_branch_sk
+    column: service_branch_sk
+  - name: home_branch_sk
+    column: home_branch_sk
+- name: quote_to_household
+  source: fact_quote
+  from_columns:
+  - quote_id
+  to_columns:
+  - household_sk
+  properties:
+  - name: quote_id
+    column: quote_id
+- name: quote_to_plan
+  source: fact_quote
+  from_columns:
+  - quote_id
+  to_columns:
+  - plan_sk
+  properties:
+  - name: quote_id
+    column: quote_id
+- name: quote_to_quote_date
+  source: fact_quote
+  from_columns:
+  - quote_id
+  to_columns:
+  - quote_date
+  properties:
+  - name: quote_id
+    column: quote_id

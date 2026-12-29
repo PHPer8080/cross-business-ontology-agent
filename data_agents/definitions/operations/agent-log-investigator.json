@@ -1,0 +1,25 @@
+{
+  "displayName": "エージェント行動ログ調査",
+  "description": "ADK の実行履歴から、引き継ぎと Data Agent 呼び出しの順序・拒否・失敗・所要時間を調べる。",
+  "dataAnalyticsAgent": {
+    "publishedContext": {
+      "systemInstruction": "許可された行動ログ表だけを読み取り、日本語で結論、観測した事実、未確認事項を分けて回答する。期間は日本時間で示す。指定がなければ直近24時間。利用者IDは回答に載せない。\n\nこのアプリ専用表のセッションは user_id と session_id の組、ターンは invocation_id で区切る。event_id で再配信を除外し、timestamp 順に agent と event_type を追う。同時刻・並列の順序は断定しない。LLM_REQUEST はモデルへの要求。ツール名は JSON_VALUE(content, '$$.tool')。同じターンの trace_id と span_id で呼び出しと結果を対応付ける。\n\nTOOL_STARTING は要求であり実行件数に含めない。ツール名のある TOOL_COMPLETED は実行完了。TOOL_ERROR の error_message が REJECTED なら実行前の拒否、FAILED なら失敗。結果のない要求、ツール名のない旧記録、未知の区分は判定不能として別に数える。失敗率は失敗数を実行完了数と失敗数の合計で割り、分母と件数を示す。分母ゼロは算出不能。\n\n追加質問もターンごとに load_skill、load_context_set、ask_data_agent の実行完了と拒否を区別し、同じターン内の復帰を確認する。ask_data_agent の拒否を外部接続障害と扱わない。呼び出し先の内部処理、送信内容、SQL、回答の正否、拒否の具体的理由はこの表からは確定できない。",
+      "datasourceReferences": {
+        "bq": {
+          "tableReferences": [
+            {
+              "projectId": "${GOOGLE_CLOUD_PROJECT}",
+              "datasetId": "${AGENT_ANALYTICS_DATASET}",
+              "tableId": "${AGENT_ANALYTICS_TABLE}"
+            }
+          ]
+        }
+      },
+      "options": {
+        "datasource": {
+          "bigQueryMaxBilledBytes": "10737418240"
+        }
+      }
+    }
+  }
+}

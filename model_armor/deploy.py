@@ -1,5 +1,4 @@
 # Usage: GOOGLE_CLOUD_PROJECT=<project_id> python model_armor/deploy.py [name ...]
-# ファイル名がテンプレート ID を兼ねる (ec_analytics.json -> ec-analytics)
 
 import json
 import logging
