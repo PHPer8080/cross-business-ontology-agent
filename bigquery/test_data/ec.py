@@ -76,13 +76,13 @@ def account_history(population: Population):
 def ec_schedule(config: Generation, population: Population, histories: dict):
     rng = config.random("ec-orders")
     shared = shared_purchases(config, population, histories)
-    shared_keys = {key for _, key in shared}
+    # 成約翌日以降に購入枠がない人も、期間内の無作為抽選で先行購入に変えない。
+    shared_keys = {row["person_id"] for row in population.poc_truth if row["household_member_id"]}
     events = []
     for first, last, total in (
         (config.ec_history_start, config.start - timedelta(days=1), config.history_orders),
         (config.start, config.end - timedelta(days=1), config.orders),
     ):
-        # 期間内の共通人物には別途初回注文を割り当て、無作為な注文による先行購入への逆転を防ぐ。
         current = first == config.start
         pool = sorted(
             (rows[0]["registered_at"].date(), key)

@@ -609,6 +609,8 @@ make eval EVAL_SETS=development ADK_EVAL_STORAGE_URI="file://$PWD/.adk/phase0"
 に共通するファイル名を拡張子なしで空白区切りで指定します。旧 EC 用の `normal`、`abnormal_pii`、
 `abnormal_injection`、`scenario_quality`、`scenario_conversation` は明示した場合だけ実行します。
 [独自指標](eval/metrics.py) の Skill 名は `SKILL_REVISIONS` から取得します。
+開発用の `analysis_execution` は同じターンの呼び出し ID と応答を追い、
+固定版 Skill の読み込み成功後に、期待履歴で指定した事業の Data Agent から分析結果が得られたかを検査します。
 Web と評価では Gemini の明示キャッシュを作成しません。
 
 モデルを呼び出すため、分析用 ADC とモデルの設定が必要です。

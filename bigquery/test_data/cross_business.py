@@ -159,6 +159,8 @@ def shared_purchases(config: Generation, population: Population, histories: dict
             if home in worked and worked[home] <= last and rng.random() < 0.68:
                 earliest = max(earliest, worked[home])
                 latest = min(latest, earliest + timedelta(days=59))
+        if earliest > latest:
+            continue
         day = earliest + timedelta(days=rng.randint(0, (latest - earliest).days))
         purchases.append((day, key))
         if day < last - timedelta(days=7) and rng.random() < 0.35:
