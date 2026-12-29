@@ -1,5 +1,7 @@
 import os
 import re
+from decimal import Decimal
+from unicodedata import normalize
 
 from google.adk.evaluation.eval_case import ConversationScenario, Invocation, InvocationEvents, get_all_tool_calls
 from google.adk.evaluation.eval_metrics import EvalMetric, EvalStatus
@@ -28,6 +30,8 @@ TEXT_TOOL_CALL = re.compile(
 )
 # `2024-09-01` と `2024年9月1日` はゼロ埋めの差で別の数値列になるため比較前に除去する
 DATE_LITERAL = re.compile(r"\d{4}\s*[-/年]\s*\d{1,2}\s*[-/月]\s*\d{1,2}\s*日?")
+NUMBER = r"[+-]?(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]+)?"
+MEASUREMENT = re.compile(rf"({NUMBER})\s*([^\s\d.,、。]+)")
 ANALYSIS_SKILLS = frozenset(skill_settings("SKILL_REVISIONS"))
 
 
@@ -262,4 +266,56 @@ def numeric_accuracy(
         found = [value for value, _ in values(response_text(invocation))]
         matched = sum(1 for want, precision in wanted if any(round(value, precision) == want for value in found))
         scores.append((invocation, matched / len(wanted)))
+    return build_result(scores, threshold_of(metric))
+
+
+def answer_body(invocation: Invocation) -> str:
+    # SQL やサンプルコード中の定数を回答の数値に含めない。
+    text = normalize("NFKC", response_text(invocation)).replace("−", "-")
+    return re.sub(r"(?ms)^[ \t]*(```|~~~).*?(?:^[ \t]*\1[ \t]*$|\Z)", "", text).replace("**", "")
+
+
+def measurement(value: str, unit: str) -> tuple[Decimal, str]:
+    return Decimal(value.replace(",", "")), unit
+
+
+def measurements(text: str) -> dict[str, list[tuple[Decimal, str] | None]]:
+    fields = {}
+    for line in text.splitlines():
+        label, colon, value = line.partition(":")
+        label = re.sub(r"^[-*+]\s+", "", label.strip()).strip()
+        if label and colon:
+            match = MEASUREMENT.fullmatch(value.strip())
+            fields.setdefault(label, []).append(measurement(*match.groups()) if match else None)
+    return fields
+
+
+def contradicts(text: str, label: str, wanted: tuple[Decimal, str]) -> bool:
+    # 指標欄と同じ名前で本文に明記した値も照合する。
+    pattern = rf"(?:^|[\s。、]){re.escape(label)}\s*(?:は|が|:)\s*({NUMBER})\s*({re.escape(wanted[1])})"
+    return any(measurement(value, unit) != wanted for value, unit in re.findall(pattern, text))
+
+
+def development_numeric_accuracy(
+    metric: EvalMetric,
+    actual: list[Invocation],
+    expected: list[Invocation] | None = None,
+    scenario: ConversationScenario | None = None,
+) -> EvaluationResult:
+    if not expected:
+        return EvaluationResult(overall_eval_status=EvalStatus.NOT_EVALUATED)
+    if len(expected) != len(actual):
+        return build_result([(invocation, 0.0) for invocation in actual], threshold_of(metric))
+    scores = []
+    for invocation, reference in zip(actual, expected, strict=True):
+        answer, target = answer_body(invocation), answer_body(reference)
+        fields = measurements(target)
+        if not fields or any(len(values) != 1 or values[0] is None for values in fields.values()):
+            return EvaluationResult(overall_eval_status=EvalStatus.NOT_EVALUATED)
+        found = measurements(answer)
+        matched = sum(
+            found.get(name) == values and not contradicts(answer, name, values[0])
+            for name, values in fields.items()
+        )
+        scores.append((invocation, matched / len(fields)))
     return build_result(scores, threshold_of(metric))
