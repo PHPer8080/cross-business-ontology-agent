@@ -250,7 +250,14 @@ def generate_regressions() -> dict[str, Population]:
     add_order(cases["R03"], instant(7, 5), 80000)
     add_order(cases["R04"], instant(6, 30) - timedelta(seconds=1), 100)
     add_order(cases["R04"], instant(6, 30), 80, product=2)
-    add_order(cases["R05"], instant(6, 20, 20), 30000)
+    # 購入者と成約者を分け、成約時点の世帯所属で判定する。
+    transfer = cases["R05-transfer"] = regression_base()
+    add_resident(transfer, 1, accounts=())
+    for case in (cases["R05"], transfer):
+        add_resident(case, 2, accounts=(2,))
+        add_order(case, instant(6, 20, 20), 30000, account=2)
+        case.moving["bridge_household_member"][1]["valid_to"] = instant(6, 21)
+    add_move(transfer, instant(6, 21), date(2026, 6, 28))
     for hour, day in ((9, 21), (20, 24), (21, 28)):
         add_move(cases["R05"], instant(6, 20, hour), date(2026, 6, day))
 

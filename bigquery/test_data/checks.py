@@ -114,15 +114,16 @@ def regression_result(case: Population, code: str):
             sign = {6: -1, 7: 1}[row["shipment_date"].month]
             changes[key] = changes.get(key, 0) + sign * totals[row["order_id"]]
         return changes, sum(changes.values())
-    if code == "R05":
-        order = orders[0]
-        return [
+    if code.startswith("R05"):
+        (order,) = orders
+        candidates = [
             c["contract_id"]
             for c in contracts
             if order["ordered_at"] < c["contracted_at"]
             and 0 <= (c["contract_date"] - order["order_date"]).days < 90
             and belongs(order, c, c["contracted_at"], "contract_household_sk")
         ]
+        return candidates, int(bool(candidates)), len(orders)
     if code == "R07":
         return [
             (q["plan_sk"], c["plan_sk"], c["contract_status"])
@@ -177,7 +178,8 @@ def check_regressions():
         "R02": {"corporate": (0, 1), "individual": (1, 1), None: (1, 1)},
         "R03": (["moving"], 100000, 80000, 180000),
         "R04": ({1: -100, 2: 80}, -20),
-        "R05": ["K3"],
+        "R05": (["K3"], 1, 1),
+        "R05-transfer": ([], 0, 1),
         "R06": {1: (0, 1), 2: (1, 1), None: (1, 1)},
         "R06-empty": {1: (0, 1), 2: (0, 1), None: (0, 1)},
         "R07": [(1, 2, "completed")],

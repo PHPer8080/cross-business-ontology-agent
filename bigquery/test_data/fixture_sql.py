@@ -11,7 +11,7 @@ FIELDS = {
     "bridge_account_merge": "merged_from_id merged_to_id",
     "fact_quote": "quote_id plan_sk",
     "fact_contract": "contract_id quote_id plan_sk contract_type contract_status contracted_at contract_date "
-    "work_date work_household_sk base_fee_incl_tax option_fee_incl_tax tax_amount",
+    "work_date contract_household_sk work_household_sk base_fee_incl_tax option_fee_incl_tax tax_amount",
     "fact_order": "order_id account_sk order_date ordered_at order_status",
     "fact_order_line": "order_id ordered_qty",
     "fact_shipment_line": "order_id shipment_line_id product_sk shipment_date "
@@ -67,18 +67,23 @@ purchases AS (
     FROM fact_shipment_line GROUP BY 1,2) s USING(code,order_id)
   LEFT JOIN (SELECT code,order_id,SUM(refund_excl_tax) AS refund FROM fact_return GROUP BY 1,2) r USING(code,order_id)
 ),
+contracts AS (
+  SELECT *, STARTS_WITH(code,'R05') AS reverse_path,
+    IF(STARTS_WITH(code,'R05'),contract_household_sk,work_household_sk) AS household_sk,
+    IF(STARTS_WITH(code,'R05'),contracted_at,TIMESTAMP(work_date,'Asia/Tokyo')) AS membership_at
+  FROM fact_contract
+),
 matches AS (
   SELECT p.*, c.contract_id, c.contract_type, c.plan_sk, c.work_date
   FROM purchases p JOIN member_links l USING(code)
   JOIN bridge_household_member b ON b.code=p.code AND b.household_member_id=l.local_id
   JOIN dim_household h ON h.code=p.code AND h.household_id=b.household_id
-  JOIN fact_contract c ON c.code=p.code AND c.work_household_sk=h.household_sk
+  JOIN contracts c ON c.code=p.code AND c.household_sk=h.household_sk
   WHERE l.business='moving' AND l.member_id=p.uid AND p.order_status='completed'
-    AND IF(p.code='R05', c.contracted_at, TIMESTAMP(c.work_date,'Asia/Tokyo')) >= b.valid_from
-    AND (b.valid_to IS NULL OR IF(p.code='R05',c.contracted_at,TIMESTAMP(c.work_date,'Asia/Tokyo')) < b.valid_to)
-    AND IF(p.code='R05', p.ordered_at<c.contracted_at AND DATE_DIFF(c.contract_date,p.order_date,DAY) BETWEEN 0 AND 89,
+    AND c.membership_at >= b.valid_from AND (b.valid_to IS NULL OR c.membership_at < b.valid_to)
+    AND IF(c.reverse_path,p.ordered_at<c.contracted_at AND DATE_DIFF(c.contract_date,p.order_date,DAY) BETWEEN 0 AND 89,
       c.contract_status='completed' AND DATE_DIFF(p.order_date,c.work_date,DAY) BETWEEN 0 AND 89)
-  QUALIFY ROW_NUMBER() OVER(PARTITION BY p.code,p.order_id ORDER BY c.work_date DESC,c.contract_id)=1
+  QUALIFY c.reverse_path OR ROW_NUMBER() OVER(PARTITION BY p.code,p.order_id ORDER BY c.work_date DESC,c.contract_id)=1
 ),
 results AS (
  SELECT code, CONCAT(current_id, '/', n, '/', net, '/', IF(uid IS NULL,net,0)) AS actual
@@ -90,7 +95,10 @@ results AS (
    FROM purchases JOIN fact_contract USING(code) WHERE code='R03'
  UNION ALL SELECT code,STRING_AGG(CAST(IF(EXTRACT(MONTH FROM shipment_date)=6,-net,net) AS STRING) ORDER BY product_sk)
    FROM purchases JOIN fact_shipment_line USING(code,order_id) WHERE code='R04' GROUP BY code
- UNION ALL SELECT code,STRING_AGG(contract_id) FROM matches WHERE code='R05' GROUP BY code
+ UNION ALL SELECT p.code,CONCAT(IFNULL(STRING_AGG(m.contract_id ORDER BY m.contract_id),'-'),'/',
+   COUNT(DISTINCT m.current_id),'/',COUNT(DISTINCT p.current_id))
+   FROM purchases p LEFT JOIN matches m USING(code,order_id)
+   WHERE STARTS_WITH(p.code,'R05') GROUP BY p.code
  UNION ALL SELECT c.code,CONCAT(STRING_AGG(IF(m.order_id IS NULL,'0/1','1/1') ORDER BY c.plan_sk),',',
      COUNT(DISTINCT IF(m.order_id IS NOT NULL,c.work_household_sk,NULL)), '/', COUNT(DISTINCT c.work_household_sk))
    FROM fact_contract c LEFT JOIN matches m USING(code,contract_id) WHERE STARTS_WITH(c.code,'R06') GROUP BY c.code

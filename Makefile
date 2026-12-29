@@ -62,7 +62,7 @@ eval:  ## EVAL_SETS で評価セットを選択 (既定 development、保存先 
 		  --config_file_path eval/configs/$$name.json; \
 	done
 
-check-test-data:  ## 合成データの全件検査と固定例 14 件の検算
+check-test-data:  ## 合成データの全件検査と固定例 15 件の検算
 	$(PYTHON) -m bigquery.test_data.quality
 	$(PYTHON) -m bigquery.test_data.generate --regression
 
