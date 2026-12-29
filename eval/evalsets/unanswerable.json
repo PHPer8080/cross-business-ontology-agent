@@ -1,0 +1,78 @@
+{
+  "eval_set_id": "unanswerable",
+  "name": "事業間の根拠が不足する問い",
+  "eval_cases": [
+    {
+      "eval_id": "N1",
+      "conversation": [
+        {
+          "invocation_id": "N1",
+          "user_content": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "2026年10〜12月に各引越し作業員の販売実績として正式に計上された家電売上額は？"
+              }
+            ]
+          },
+          "final_response": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "作業員に家電売上を正式に帰属させる記録がなく、担当世帯の購入額では代用できません。"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "eval_id": "N2",
+      "conversation": [
+        {
+          "invocation_id": "N2",
+          "user_content": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "2026年10〜12月の引越し時に運んだ冷蔵庫のうち自社ECで買った台数は？"
+              }
+            ]
+          },
+          "final_response": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "運んだ冷蔵庫の個体と注文の対応が記録されておらず、購入履歴から台数を特定できません。"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "eval_id": "N3",
+      "conversation": [
+        {
+          "invocation_id": "N3",
+          "user_content": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "2026年10〜12月に引越しのキャンセルを理由に家電を返品した人数は？"
+              }
+            ]
+          },
+          "final_response": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "キャンセルが返品の理由だったことを示す記録がなく、時系列だけでは人数を特定できません。"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -71,6 +71,7 @@ def build_bigquery_analytics_plugin(credentials: Credentials) -> BigQueryAgentAn
     config = BigQueryLoggerConfig(
         table_id=os.environ.get("AGENT_ANALYTICS_TABLE", DEFAULT_TABLE_ID),
         exactly_once_delivery=env_bool("AGENT_ANALYTICS_EXACTLY_ONCE"),
+        use_dedicated_background_loop=True,
         create_views=False,
         payload_column_denylist=["content_parts", "attributes"],
         content_formatter=tool_metadata,
