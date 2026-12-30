@@ -29,7 +29,7 @@ exclude = [
 ]
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/cross_business_ontology_agent", "data_agents", "model_armor"]
+packages = ["src/cross_business_ontology_agent", "data_agents"]
 
 [tool.hatch.build.force-include]
 "agent_registry/settings.py" = "agent_registry/settings.py"

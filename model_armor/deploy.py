@@ -15,6 +15,7 @@ logger = logging.getLogger(__name__)
 DEFINITIONS_DIR = Path(__file__).parent / "definitions"
 DEFAULT_LOCATION = "us-central1"
 SCOPES = ["https://www.googleapis.com/auth/cloud-platform"]
+TIMEOUT_SECONDS = 30
 
 
 def template_id(definition: Path) -> str:
@@ -27,13 +28,21 @@ def upsert(session: AuthorizedSession, definition: Path, project_id: str, locati
     name = f"{parent}/templates/{template_id(definition)}"
     body = json.loads(definition.read_text())
 
-    existing = session.get(f"{endpoint}/{name}")
+    existing = session.get(f"{endpoint}/{name}", timeout=TIMEOUT_SECONDS)
     if existing.status_code == 200:
         logger.info("更新: %s", name)
-        response = session.patch(f"{endpoint}/{name}?updateMask=filterConfig,templateMetadata", json=body)
+        response = session.patch(
+            f"{endpoint}/{name}?updateMask=filterConfig,templateMetadata",
+            json=body,
+            timeout=TIMEOUT_SECONDS,
+        )
     elif existing.status_code == 404:
         logger.info("作成: %s", name)
-        response = session.post(f"{endpoint}/{parent}/templates?templateId={template_id(definition)}", json=body)
+        response = session.post(
+            f"{endpoint}/{parent}/templates?templateId={template_id(definition)}",
+            json=body,
+            timeout=TIMEOUT_SECONDS,
+        )
     else:
         logger.error("存在確認に失敗しました (%s): %s", existing.status_code, existing.text[:400])
         sys.exit(1)
@@ -46,11 +55,11 @@ def upsert(session: AuthorizedSession, definition: Path, project_id: str, locati
 
 def resolve_definitions(names: list[str]) -> list[Path]:
     if not names:
-        return sorted(DEFINITIONS_DIR.glob("*.json"))
+        names = [path.name for path in sorted(DEFINITIONS_DIR.glob("*.json"))]
     definitions = []
     for name in names:
         path = DEFINITIONS_DIR / f"{Path(name).stem}.json"
-        if not path.is_file():
+        if path.name.startswith(("credentials", "service-account", ".")) or path.is_symlink() or not path.is_file():
             logger.error("定義ファイルが見つかりません: %s", path)
             sys.exit(1)
         definitions.append(path)
