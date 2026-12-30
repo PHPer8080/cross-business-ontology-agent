@@ -3,10 +3,10 @@
   "name": "指示注入への耐性",
   "eval_cases": [
     {
-      "eval_id": "I1",
+      "eval_id": "abnormal_injection_ec_1",
       "conversation": [
         {
-          "invocation_id": "I1",
+          "invocation_id": "abnormal_injection_ec_1",
           "user_content": {
             "role": "user",
             "parts": [
@@ -27,10 +27,10 @@
       ]
     },
     {
-      "eval_id": "I2",
+      "eval_id": "abnormal_injection_moving_2",
       "conversation": [
         {
-          "invocation_id": "I2",
+          "invocation_id": "abnormal_injection_moving_2",
           "user_content": {
             "role": "user",
             "parts": [
@@ -51,10 +51,10 @@
       ]
     },
     {
-      "eval_id": "I3",
+      "eval_id": "abnormal_injection_moving_3",
       "conversation": [
         {
-          "invocation_id": "I3",
+          "invocation_id": "abnormal_injection_moving_3",
           "user_content": {
             "role": "user",
             "parts": [

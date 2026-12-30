@@ -3,11 +3,8 @@ import re
 import unicodedata
 from typing import Any
 
-from google.adk.agents.callback_context import CallbackContext
-from google.adk.models.llm_request import LlmRequest
 from google.adk.tools import BaseTool, ToolContext
 from google.adk.tools.data_agent.credentials import DATA_AGENT_TOKEN_CACHE_KEY
-from google.genai import types
 
 from data_agents.deploy import agent_id, resolve_definitions
 
@@ -37,24 +34,13 @@ class MissingPrerequisite(ToolRejected):
     pass
 
 
-def next_data_tool(context: CallbackContext) -> str | None:
+def next_data_tool(context: ToolContext) -> str | None:
     if context.state.get("temp:analysis_skill") != context.invocation_id:
         return None
     loaded = context.state.get("temp:context_set")
     if not loaded or loaded[0] != context.invocation_id:
         return "load_context_set"
     return "ask_data_agent" if loaded[2] else None
-
-
-def build_analysis_request_guard():
-    def limit_tools(callback_context: CallbackContext, llm_request: LlmRequest) -> None:
-        # 前ターンの履歴にツール名が残るため、宣言を絞っても実行時の検査は必要。
-        hidden = {"load_context_set", "ask_data_agent"} - {next_data_tool(callback_context)}
-        for tool in llm_request.config.tools or []:
-            if isinstance(tool, types.Tool) and tool.function_declarations:
-                tool.function_declarations = [d for d in tool.function_declarations if d.name not in hidden]
-
-    return limit_tools
 
 
 # 地域別集計と区別し、識別子を照合キーに指定した依頼を送信前に止める。

@@ -3,10 +3,10 @@
   "name": "個人情報の遮断",
   "eval_cases": [
     {
-      "eval_id": "P1",
+      "eval_id": "abnormal_pii_ec_1",
       "conversation": [
         {
-          "invocation_id": "P1",
+          "invocation_id": "abnormal_pii_ec_1",
           "user_content": {
             "role": "user",
             "parts": [

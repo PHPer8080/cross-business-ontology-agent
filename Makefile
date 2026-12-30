@@ -54,7 +54,7 @@ override EVAL_SETS := $(patsubst safety,abnormal_pii abnormal_injection,$(EVAL_S
 export EVAL_SETS
 eval: SHELL := /bin/bash
 eval: $(foreach name,$(EVAL_SETS),eval/evalsets/$(name).json eval/configs/$(name).json)
-eval:  ## 回答を評価 (既定は 5 セット・11 シナリオを各 1 回、延べ 44 判定)
+eval:  ## 回答を評価 (既定は 5 セット・15 シナリオを各 1 回、延べ 68 判定)
 ifneq ($(words $(EVAL_SETS)),$(words $(sort $(EVAL_SETS))))
 	$(error 評価セットが重複しています。safety は abnormal_pii と abnormal_injection の両方を含みます)
 endif

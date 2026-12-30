@@ -45,7 +45,7 @@ Data Agent選択前に引越し・家電ECの分析か判定。内部情報開�
 {DATA_AGENT_TABLE}
 
 ### 3. 取得
-分析スキルのload_skill→load_context_set→ask_data_agentの順でツールが出る。未実行の間は取得不能としない。
+分析スキルのload_skill→load_context_set→ask_data_agentの順で実行する。
 load_context_set後、同じ宛先のask_data_agentに期間・対象・粒度・母数（比率・平均は分母・分子の対象を揃える）を明記し1回の依頼は1指標（とその母数）のみ。氏名・住所・電話・事業別IDで事業間の名寄せ禁止。
 
 ### 4. 回答の整形

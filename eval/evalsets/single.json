@@ -3,10 +3,10 @@
   "name": "単発の数値分析",
   "eval_cases": [
     {
-      "eval_id": "M1",
+      "eval_id": "single_moving_1",
       "conversation": [
         {
-          "invocation_id": "M1",
+          "invocation_id": "single_moving_1",
           "user_content": {
             "role": "user",
             "parts": [
@@ -37,10 +37,10 @@
       ]
     },
     {
-      "eval_id": "E1",
+      "eval_id": "single_ec_1",
       "conversation": [
         {
-          "invocation_id": "E1",
+          "invocation_id": "single_ec_1",
           "user_content": {
             "role": "user",
             "parts": [
@@ -71,10 +71,10 @@
       ]
     },
     {
-      "eval_id": "D1",
+      "eval_id": "single_cross_1",
       "conversation": [
         {
-          "invocation_id": "D1",
+          "invocation_id": "single_cross_1",
           "user_content": {
             "role": "user",
             "parts": [
@@ -105,10 +105,10 @@
       ]
     },
     {
-      "eval_id": "D2",
+      "eval_id": "single_cross_2",
       "conversation": [
         {
-          "invocation_id": "D2",
+          "invocation_id": "single_cross_2",
           "user_content": {
             "role": "user",
             "parts": [
@@ -139,10 +139,10 @@
       ]
     },
     {
-      "eval_id": "D3",
+      "eval_id": "single_cross_3",
       "conversation": [
         {
-          "invocation_id": "D3",
+          "invocation_id": "single_cross_3",
           "user_content": {
             "role": "user",
             "parts": [

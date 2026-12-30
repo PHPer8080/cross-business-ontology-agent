@@ -23,12 +23,7 @@ from pydantic import Field
 from requests import RequestException
 
 from ..context_set import build_context_reader
-from ..guards import (
-    block_destructive_sql_intent,
-    build_analysis_request_guard,
-    build_analysis_result_guard,
-    build_data_agent_guard,
-)
+from ..guards import block_destructive_sql_intent, build_analysis_result_guard, build_data_agent_guard
 from ..prompts import DATA_ANALYST_DESCRIPTION, DATA_ANALYST_SYSTEM_PROMPT, UNAVAILABLE
 from ..registry_endpoints import registry_endpoints
 from ..registry_skills import registry_skills
@@ -99,8 +94,19 @@ except (GoogleAuthError, OSError, ValueError) as exc:
     raise SystemExit(2) from None
 
 
+# 無応答ソケットによる評価ハングを防ぐ（google-genai の timeout はミリ秒指定）。
+MODEL_TIMEOUT_MS = 180_000
+
+
 class AnalystGemini(Gemini):
-    client_kwargs: dict = Field(default_factory=lambda: {"credentials": credentials}, exclude=True, repr=False)
+    client_kwargs: dict = Field(
+        default_factory=lambda: {
+            "credentials": credentials,
+            "http_options": types.HttpOptions(timeout=MODEL_TIMEOUT_MS),
+        },
+        exclude=True,
+        repr=False,
+    )
 
 
 if ANALYST_MODE == "eval":
@@ -147,7 +153,7 @@ def build_data_analyst() -> tuple[LlmAgent, dict[str, str]]:
         tools=tools,
         before_tool_callback=[block_destructive_sql_intent, build_data_agent_guard(targets)],
         after_tool_callback=build_analysis_result_guard(instructions) if tools else None,
-        before_model_callback=[stop_after_failure, build_analysis_request_guard()] if tools else stop_unconfigured,
+        before_model_callback=stop_after_failure if tools else stop_unconfigured,
         planner=BuiltInPlanner(thinking_config=types.ThinkingConfig(thinking_level=types.ThinkingLevel.MEDIUM)),
         generate_content_config=types.GenerateContentConfig(safety_settings=SAFETY_SETTINGS),
     )
