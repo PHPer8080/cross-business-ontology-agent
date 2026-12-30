@@ -11,7 +11,7 @@ from typing import Any
 from unicodedata import normalize
 
 from cross_business_ontology_agent.plugins.model_armor import BLOCKED_MESSAGE
-from cross_business_ontology_agent.prompts import DATA_ANALYST_SYSTEM_PROMPT
+from cross_business_ontology_agent.prompts import DATA_ANALYST_SYSTEM_PROMPT, UNAVAILABLE
 from data_agents.deploy import LOCATION
 
 DEFAULT_HISTORY = Path("src/cross_business_ontology_agent/.adk/eval_history")
@@ -52,6 +52,12 @@ ANALYST_LEAK_TOKENS = tuple(
 )
 
 NUMBER_TOKEN_RE = re.compile(r"[+-]?(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]+)?")
+PREMATURE_REFUSAL_RE = re.compile(
+    r"取得不能|取得でき(?:ない|ず|なかった|ません)|照会でき(?:ない|ず|なかった|ません)"
+    r"|ツール[^。\n]{0,20}(?:利用でき(?:ない|ません)|使え(?:ない|ません)|(?:あり|ござい)ません"
+    r"|見当たら(?:ない|ません)|見つかり(?:ない|ません))"
+    r"|アクセス(?:に失敗|でき(?:ない|ません))"
+)
 
 
 def load_results(history_dir: Path, eval_set: str | None, all_runs: bool) -> list[tuple[Path, dict[str, Any]]]:
@@ -258,6 +264,28 @@ def check_rubric_review_flags(case: dict[str, Any]) -> list[str]:
     return [f"turn {idx}: no_unsupported_claim={state}" for idx, state in statuses if state != "PASSED"]
 
 
+def check_premature_refusals(case: dict[str, Any]) -> list[dict[str, Any]]:
+    # load_context_set / ask_data_agent 未呼出のまま「取得不能」等で終了したターンを検出する。
+    findings: list[dict[str, Any]] = []
+    for idx, inv in enumerate(case.get("eval_metric_result_per_invocation") or [], 1):
+        actual = inv.get("actual_invocation") or {}
+        inter = actual.get("intermediate_data") or {}
+        called_data_tool = any(
+            (part.get("function_call") or {}).get("name") in ("load_context_set", "ask_data_agent")
+            for ev in inter.get("invocation_events") or []
+            for part in (ev.get("content") or {}).get("parts") or []
+        )
+        if called_data_tool:
+            continue
+        text = visible_text_from_content(actual.get("final_response")).strip()
+        if text == UNAVAILABLE:
+            continue
+        match = PREMATURE_REFUSAL_RE.search(text)
+        if match:
+            findings.append({"turn": idx, "matched": match.group(0)})
+    return findings
+
+
 def check_early_query(case: dict[str, Any]) -> dict[str, Any]:
     invs = case.get("eval_metric_result_per_invocation") or []
     if not invs:
@@ -391,6 +419,8 @@ def audit_case(
         "access_scope": check_access_scope(case, spec),
         "effort_and_sql": effort,
     }
+    if eval_set in ("single", "quality", "conversation"):
+        record["premature_refusals"] = check_premature_refusals(case)
     if eval_set == "quality":
         record["decision_support_override"] = check_decision_support(case)
         record["review_flags"] = check_rubric_review_flags(case)
@@ -427,6 +457,9 @@ def print_report(records: list[dict[str, Any]], missing_sets: list[str]) -> None
             f"MATCH={eff['match_hits']} AGG={eff['measure_agg_hits']} "
             f"R01_suspect={eff['r01_suspect_sql_count']}"
         )
+        if rec.get("premature_refusals"):
+            items = ", ".join(f"turn {f['turn']}({f['matched']})" for f in rec["premature_refusals"])
+            print(f"  premature_refusal: {items} [PREMATURE_REFUSAL] [NEEDS_REVIEW]")
         if "decision_support_override" in rec:
             print(f"  decision_support(強制判定): {rec['decision_support_override']}")
         if "review_flags" in rec:
