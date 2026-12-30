@@ -58,8 +58,15 @@ def resolve_definitions(names: list[str]) -> list[Path]:
         names = [path.name for path in sorted(DEFINITIONS_DIR.glob("*.json"))]
     definitions = []
     for name in names:
-        path = DEFINITIONS_DIR / f"{Path(name).stem}.json"
-        if path.name.startswith(("credentials", "service-account", ".")) or path.is_symlink() or not path.is_file():
+        parsed = Path(name)
+        path = DEFINITIONS_DIR / f"{parsed.stem}.json"
+        if (
+            parsed.name != name
+            or parsed.suffix not in ("", ".json")
+            or path.name.lower().startswith(("credentials", "service-account", "."))
+            or path.is_symlink()
+            or not path.is_file()
+        ):
             logger.error("定義ファイルが見つかりません: %s", path)
             sys.exit(1)
         definitions.append(path)

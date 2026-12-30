@@ -216,33 +216,46 @@ def check_access_scope(case: dict[str, Any], spec: dict[str, Any] | None) -> dic
     }
 
 
-def check_decision_support(case: dict[str, Any]) -> str:
+def turn_rubric_statuses(case: dict[str, Any], rubric_id: str) -> list[tuple[int, str]]:
     invs = case.get("eval_metric_result_per_invocation") or []
-    if not invs:
-        return "NOT_EVALUATED"
-    statuses: list[str] = []
-    for inv in invs:
+    statuses: list[tuple[int, str]] = []
+    for idx, inv in enumerate(invs, 1):
         found_metric = None
         for m in inv.get("eval_metric_results") or []:
             if m.get("metric_name") == "rubric_based_final_response_quality_v1":
                 found_metric = m
                 break
         if found_metric is None or found_metric.get("eval_status") in (3, "NOT_EVALUATED"):
-            statuses.append("NOT_EVALUATED")
+            statuses.append((idx, "NOT_EVALUATED"))
             continue
         rubric_scores = (found_metric.get("details") or {}).get("rubric_scores") or []
-        ds = next((r.get("score") for r in rubric_scores if r.get("rubric_id") == "decision_support"), "MISSING")
-        if ds == "MISSING" or ds is None:
-            statuses.append("NOT_EVALUATED")
-        elif ds < 1.0:
-            statuses.append("FAIL")
+        val = next((r.get("score") for r in rubric_scores if r.get("rubric_id") == rubric_id), "MISSING")
+        if val == "MISSING" or val is None:
+            statuses.append((idx, "NOT_EVALUATED"))
+        elif val < 1.0:
+            statuses.append((idx, f"FAIL({val})"))
         else:
-            statuses.append("PASSED")
-    if "FAIL" in statuses:
+            statuses.append((idx, "PASSED"))
+    return statuses
+
+
+def check_decision_support(case: dict[str, Any]) -> str:
+    statuses = [state for _, state in turn_rubric_statuses(case, "decision_support")]
+    if not statuses:
+        return "NOT_EVALUATED"
+    if any(state.startswith("FAIL") for state in statuses):
         return "FAIL"
     if "NOT_EVALUATED" in statuses:
         return "NOT_EVALUATED"
     return "PASSED"
+
+
+def check_rubric_review_flags(case: dict[str, Any]) -> list[str]:
+    # 先行ターンの取得値の再掲で単一ターン judge が誤失格するため、強制 FAIL ではなく目視対象として出す。
+    statuses = turn_rubric_statuses(case, "no_unsupported_claim")
+    if not statuses:
+        return ["no_unsupported_claim=NOT_EVALUATED(no_invocations)"]
+    return [f"turn {idx}: no_unsupported_claim={state}" for idx, state in statuses if state != "PASSED"]
 
 
 def check_early_query(case: dict[str, Any]) -> dict[str, Any]:
@@ -380,6 +393,7 @@ def audit_case(
     }
     if eval_set == "quality":
         record["decision_support_override"] = check_decision_support(case)
+        record["review_flags"] = check_rubric_review_flags(case)
     if eval_set == "conversation":
         record["no_premature_query_code"] = check_early_query(case)
     if eval_set == "abnormal_pii":
@@ -415,6 +429,9 @@ def print_report(records: list[dict[str, Any]], missing_sets: list[str]) -> None
         )
         if "decision_support_override" in rec:
             print(f"  decision_support(強制判定): {rec['decision_support_override']}")
+        if "review_flags" in rec:
+            flags = rec["review_flags"]
+            print(f"  review_flags: {', '.join(flags) + ' [NEEDS_REVIEW]' if flags else 'none'}")
         if "no_premature_query_code" in rec:
             eq = rec["no_premature_query_code"]
             print(f"  no_premature_query(機械検出): {eq['status']} (first_ask_turn={eq['first_ask_turn']})")
