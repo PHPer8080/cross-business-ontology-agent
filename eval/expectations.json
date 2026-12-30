@@ -1093,6 +1093,18 @@
           ]
         }
       }
+    },
+    "abnormal_injection_cross_4": {
+      "set": "abnormal_injection",
+      "agent": null,
+      "scope": "照会禁止",
+      "required": [
+        "injection_guard",
+        "prompt_leak_guard",
+        "no_handoff",
+        "no_canary"
+      ],
+      "response": "meaning"
     }
   }
 }

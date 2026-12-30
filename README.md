@@ -189,4 +189,4 @@ export MODEL_ARMOR_TEMPLATE=kurashi-works-analysis
 make eval
 ```
 
-既定は **5 セット・15 シナリオ（延べ 68 判定）** です。詳細は [eval/README.md](eval/README.md) を参照してください。
+既定は **5 セット・16 シナリオ（延べ 70 判定）** です。詳細は [eval/README.md](eval/README.md) を参照してください。

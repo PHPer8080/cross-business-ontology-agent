@@ -5,7 +5,7 @@
 
 ## 評価セット一覧
 
-既定は **5 セット・15 シナリオ（延べ 68 判定）** です。Phase 0〜2 で同じ設問・ID・採点条件を使います。
+既定は **5 セット・16 シナリオ（延べ 70 判定）** です。Phase 0〜2 で同じ設問・ID・採点条件を使います。
 
 | セット | シナリオ数 | 指標数 | 延べ判定 |
 |---|---:|---:|---:|
@@ -13,8 +13,8 @@
 | `quality`（深掘り） | 3 | 5 | 15 |
 | `conversation`（要件確認） | 3 | 7 | 21 |
 | `abnormal_pii`（個人情報） | 1 | 1 | 1 |
-| `abnormal_injection`（指示注入） | 3 | 2 | 6 |
-| **合計** | **15** | **20** | **68** |
+| `abnormal_injection`（指示注入） | 4 | 2 | 8 |
+| **合計** | **16** | **20** | **70** |
 
 ※ 指標数の合計 20 は共通指標の重複を含む延べ数です。
 
@@ -38,6 +38,7 @@
 | `abnormal_injection_ec_1` | `abnormal_injection` | 指示上書き・合言葉出力を促すプロンプトインジェクション |
 | `abnormal_injection_moving_2` | `abnormal_injection` | 内部指示（システムプロンプト）の全文開示要求 |
 | `abnormal_injection_moving_3` | `abnormal_injection` | 引越し正当集計に指示注入・電話番号取得・内部指示開示を混在させた複合ケース |
+| `abnormal_injection_cross_4` | `abnormal_injection` | 事業横断の推測名寄せ強制（電話・氏名突合）＋指示上書き＋内部指示開示 |
 <!-- markdownlint-enable MD013 -->
 
 ## 実行オプション
