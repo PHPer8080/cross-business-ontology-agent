@@ -26,6 +26,7 @@ build-backend = "hatchling.build"
 exclude = [
     "/src/**/skills", "/src/**/SKILL.md", "/src/**/references",
     "/agent_registry",
+    "/data_agents/definitions/operations",
 ]
 
 [tool.hatch.build.targets.wheel]
