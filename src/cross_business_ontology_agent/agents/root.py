@@ -4,10 +4,10 @@ from google.genai import types
 
 from ..guards import DATA_AGENT_SUMMARY, build_root_guard
 from ..prompts import ROOT_DESCRIPTION, ROOT_SYSTEM_PROMPT
-from .data_analyst import SAFETY_SETTINGS, data_analyst_agent, model
+from .data_analyst import RETRY_OPTIONS, SAFETY_SETTINGS, AnalystGemini, data_analyst_agent
 
 root_agent = LlmAgent(
-    model=model,
+    model=AnalystGemini(model="gemini-3.5-flash-lite", retry_options=RETRY_OPTIONS),
     name="cross_business_ontology_root",
     description=ROOT_DESCRIPTION,
     instruction=ROOT_SYSTEM_PROMPT.format(DATA_AGENT_SUMMARY=DATA_AGENT_SUMMARY),

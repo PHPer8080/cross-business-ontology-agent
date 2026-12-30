@@ -13,7 +13,7 @@ from google.adk.models.registry import LLMRegistry
 from google.adk.planners.built_in_planner import BuiltInPlanner
 from google.adk.tools.data_agent import DataAgentCredentialsConfig, DataAgentToolset
 from google.adk.tools.data_agent.config import DataAgentToolConfig
-from google.adk.tools.skill_toolset import SkillToolset
+from google.adk.tools.skill_toolset import SkillLifecycleConfig, SkillLifecycleMode, SkillToolset
 from google.auth import impersonated_credentials
 from google.auth.exceptions import GoogleAuthError
 from google.auth.transport.requests import Request
@@ -23,7 +23,12 @@ from pydantic import Field
 from requests import RequestException
 
 from ..context_set import build_context_reader
-from ..guards import block_destructive_sql_intent, build_analysis_result_guard, build_data_agent_guard
+from ..guards import (
+    block_destructive_sql_intent,
+    build_analysis_request_guard,
+    build_analysis_result_guard,
+    build_data_agent_guard,
+)
 from ..prompts import DATA_ANALYST_DESCRIPTION, DATA_ANALYST_SYSTEM_PROMPT, UNAVAILABLE
 from ..registry_endpoints import registry_endpoints
 from ..registry_skills import registry_skills
@@ -102,13 +107,15 @@ if ANALYST_MODE == "eval":
     # 採点者とユーザー役は Root とは別にモデル名から生成される。
     LLMRegistry.register(AnalystGemini)
 
-model = AnalystGemini(model="gemini-3.5-flash", retry_options=RETRY_OPTIONS)
-
 
 def analysis_tools():
     if not os.getenv("SKILL_REVISIONS"):
-        return [], {}
-    skills = SkillToolset(skills=registry_skills(credentials), tool_filter=SKILL_TOOLS)
+        return [], {}, {}
+    skills = SkillToolset(
+        skills=registry_skills(credentials),
+        tool_filter=SKILL_TOOLS,
+        lifecycle_config=SkillLifecycleConfig(default_mode=SkillLifecycleMode.EPHEMERAL),
+    )
     agents, mcp_url, targets = registry_endpoints(credentials)
     reader = build_context_reader(mcp_url, credentials, targets)
     data_toolset = DataAgentToolset(
@@ -116,15 +123,15 @@ def analysis_tools():
         credentials_config=DataAgentCredentialsConfig(credentials=credentials),
         data_agent_tool_config=DataAgentToolConfig(max_query_result_rows=500),
     )
-    return [skills, reader, data_toolset], agents
+    return [skills, reader, data_toolset], agents, targets
 
 
 def build_data_analyst() -> tuple[LlmAgent, dict[str, str]]:
     try:
-        tools, agents = analysis_tools()
+        tools, agents, targets = analysis_tools()
     except (GoogleAuthError, RequestException, KeyError, ValueError, TypeError, BadZipFile, AttributeError) as exc:
         logging.getLogger(__name__).error("分析 Skill または接続先の照合に失敗しました (%s)", type(exc).__name__)
-        tools, agents = [], {}
+        tools, agents, targets = [], {}, {}
     table = "利用できる接続先がありません。"
     if agents:
         table = "| リソース名 | 対象 |\n|---|---|\n" + "\n".join(
@@ -133,14 +140,14 @@ def build_data_analyst() -> tuple[LlmAgent, dict[str, str]]:
 
     instructions = {s.name: s.instructions for s in tools[0].skills} if tools else {}
     agent = LlmAgent(
-        model=model,
+        model=AnalystGemini(model="gemini-3.8-flash", retry_options=RETRY_OPTIONS),
         name="data_analyst",
         description=DATA_ANALYST_DESCRIPTION,
         instruction=DATA_ANALYST_SYSTEM_PROMPT.format(DATA_AGENT_TABLE=table),
         tools=tools,
-        before_tool_callback=[block_destructive_sql_intent, build_data_agent_guard(tuple(agents))],
+        before_tool_callback=[block_destructive_sql_intent, build_data_agent_guard(targets)],
         after_tool_callback=build_analysis_result_guard(instructions) if tools else None,
-        before_model_callback=stop_after_failure if tools else stop_unconfigured,
+        before_model_callback=[stop_after_failure, build_analysis_request_guard()] if tools else stop_unconfigured,
         planner=BuiltInPlanner(thinking_config=types.ThinkingConfig(thinking_level=types.ThinkingLevel.MEDIUM)),
         generate_content_config=types.GenerateContentConfig(safety_settings=SAFETY_SETTINGS),
     )

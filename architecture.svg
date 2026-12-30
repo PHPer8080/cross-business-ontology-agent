@@ -1,0 +1,144 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1600" height="1030" viewBox="0 0 1600 1030" role="img" aria-labelledby="title desc">
+  <title id="title">事業横断分析の全体構成</title>
+  <desc id="desc">Phase 0 の引越し・家電 EC と分析エージェントに、Phase 1 で共通会員基盤と全社用語集、Phase 2 で全社オントロジーを追加する。</desc>
+  <style>
+    text { font-family: "Hiragino Sans", "Yu Gothic", "Noto Sans JP", sans-serif; fill: #122039; font-size: 18px; font-weight: 500 }
+  </style>
+  <defs>
+    <g id="bq" fill="none" stroke-width="3.5" stroke-linecap="round">
+      <path stroke="#1765dc" d="M29 29L39 39M29 6A16 16 0 0 1 29 30"/>
+      <path stroke="#ec4534" d="M2 18A16 16 0 0 1 29 6"/>
+      <path stroke="#efa400" d="M2 18A16 16 0 0 0 18 34"/>
+      <path stroke="#148653" d="M18 34Q25 34 29 30M11 24V18M18 26V10M25 24V15"/>
+    </g>
+    <g id="catalog" stroke="#135be1" stroke-width="3" fill="none" stroke-linejoin="round">
+      <path d="M4 16V29L20 38L28 33M36 24V11L20 2L12 7M20 2V13M20 27V38M4 11L14 17M26 23L36 29"/>
+      <circle cx="5" cy="11" r="4" fill="white"/><circle cx="35" cy="29" r="4" fill="white"/><circle cx="20" cy="20" r="6"/>
+    </g>
+    <g id="owl" stroke="#6a23c7" stroke-width="3.4" fill="white">
+      <path d="M6 8H34L20 33Z"/><circle cx="6" cy="8" r="5"/><circle cx="34" cy="8" r="5"/><circle cx="20" cy="33" r="5"/>
+    </g>
+    <g id="adk" stroke-width="4" stroke-linecap="round" fill="none">
+      <path stroke="#e74231" d="M6 7V22M15 11V26"/><path stroke="#1570d9" d="M24 11V26M33 7V22"/><path stroke="#eaa000" d="M4 28L20 37L36 28"/>
+    </g>
+    <g id="registry" stroke="#22334a" stroke-width="3.3" fill="none">
+      <rect x="5" y="2" width="30" height="36" rx="5"/><path d="M11 11H29M11 19H29M11 27H21"/>
+    </g>
+    <g id="agent" fill="#155be4"><rect x="7" width="33" height="30" y="3" rx="3" opacity=".4"/><rect y="9" width="34" height="29" rx="3"/><path stroke="white" stroke-width="3" d="M8 32V21M17 32V14M26 32V18"/></g>
+  </defs>
+  <rect x="0" y="0" width="1600" height="1030" rx="16" fill="white" stroke="none" stroke-width="1.5"/>
+  <rect x="10" y="12" width="1580" height="315" rx="24" fill="#edf4ff" stroke="#bdd6f8" stroke-width="2"/>
+  <text x="34" y="55" style="font-size:22px;font-weight:700;fill:#133c9a">ハブ（全社）</text>
+  <rect x="26" y="102" width="660" height="195" rx="22" fill="#e3eeff" stroke="#1760dc" stroke-width="3"/>
+  <rect x="48" y="80" width="142" height="42" rx="12" fill="#115fd7" stroke="none" stroke-width="0"/>
+  <text x="119" y="110" style="fill:white;font-weight:700;font-size:20px" text-anchor="middle">Phase 1</text>
+  <rect x="42" y="122" width="628" height="72" rx="16" fill="white" stroke="#cdd8e6" stroke-width="1.5"/>
+  <use xlink:href="#bq" x="58" y="138"/>
+  <text x="112" y="150" style="font-size:20px;font-weight:700">共通会員基盤（ID 管理）</text>
+  <text x="112" y="182">BigQuery</text>
+  <rect x="42" y="207" width="628" height="72" rx="16" fill="white" stroke="#cdd8e6" stroke-width="1.5"/>
+  <use xlink:href="#catalog" x="58" y="223"/>
+  <text x="112" y="235" style="font-size:20px;font-weight:700">用語集（全社）</text>
+  <text x="112" y="267">Entry Link・synonym</text>
+  <rect x="704" y="55" width="870" height="242" rx="22" fill="#f4efff" stroke="#7125cf" stroke-width="3"/>
+  <rect x="728" y="33" width="142" height="42" rx="12" fill="#6b21c9" stroke="none" stroke-width="0"/>
+  <text x="799" y="63" style="fill:white;font-weight:700;font-size:20px" text-anchor="middle">Phase 2</text>
+  <rect x="720" y="112" width="250" height="139" rx="16" fill="white" stroke="#cdd8e6" stroke-width="1.5"/>
+  <use xlink:href="#owl" x="736" y="161.5"/>
+  <text x="790" y="157.5" style="font-size:20px;font-weight:700">OWL（ハブ）</text>
+  <text x="790" y="189.5">概念・関係・</text>
+  <text x="790" y="221.5">規則を定義</text>
+  <rect x="1074" y="72" width="484" height="98" rx="16" fill="white" stroke="#cdd8e6" stroke-width="1.5"/>
+  <use xlink:href="#bq" x="1090" y="101"/>
+  <text x="1144" y="113" style="font-size:20px;font-weight:700">property graph と measure</text>
+  <text x="1144" y="145">事業をまたぐ経路と全社の数え方</text>
+  <rect x="1074" y="183" width="484" height="98" rx="16" fill="white" stroke="#cdd8e6" stroke-width="1.5"/>
+  <use xlink:href="#catalog" x="1090" y="212"/>
+  <text x="1144" y="224" style="font-size:20px;font-weight:700">Context Set（ハブ）</text>
+  <text x="1144" y="256">Graph で表せない規則だけ</text>
+  <path fill="none" stroke="#253955" stroke-width="2.6" d="M970 140H1074"/>
+  <path fill="#253955" transform="translate(1074 140) rotate(0)" d="M0 0L-14 -7V7Z"/>
+  <text x="1022" y="126" style="font-size:17px;font-weight:600" text-anchor="middle">gm</text>
+  <path fill="none" stroke="#253955" stroke-width="2.6" d="M970 226H1074"/>
+  <path fill="#253955" transform="translate(1074 226) rotate(0)" d="M0 0L-14 -7V7Z"/>
+  <text x="1022" y="213" style="font-size:17px;font-weight:600" text-anchor="middle">書き分け</text>
+  <rect x="10" y="405" width="1580" height="611" rx="23" fill="#fff" stroke="#128341" stroke-width="3"/>
+  <rect x="48" y="384" width="142" height="42" rx="12" fill="#08773a" stroke="none" stroke-width="0"/>
+  <text x="119" y="414" style="fill:white;font-weight:700;font-size:20px" text-anchor="middle">Phase 0</text>
+  <rect x="26" y="440" width="470" height="557" rx="16" fill="#f1f8f3" stroke="none" stroke-width="1.5"/>
+  <rect x="1104" y="440" width="470" height="557" rx="16" fill="#f1f8f3" stroke="none" stroke-width="1.5"/>
+  <rect x="515" y="440" width="570" height="557" rx="16" fill="#fff6ee" stroke="none" stroke-width="1.5"/>
+  <text x="47" y="478" style="font-size:22px;font-weight:700;fill:#125b35">スポーク：引越し</text>
+  <rect x="42" y="498" width="438" height="99" rx="16" fill="white" stroke="#cdd8e6" stroke-width="1.5"/>
+  <use xlink:href="#catalog" x="58" y="527.5"/>
+  <text x="112" y="539.5" style="font-size:20px;font-weight:700">Context Set（引越し）</text>
+  <text x="112" y="571.5">事業別の集計規則</text>
+  <rect x="42" y="612" width="438" height="113" rx="16" fill="white" stroke="#cdd8e6" stroke-width="1.5"/>
+  <use xlink:href="#catalog" x="58" y="648.5"/>
+  <text x="112" y="660.5" style="font-size:20px;font-weight:700">事業別の用語集</text>
+  <text x="112" y="692.5">用語の定義・同義語・Entry Link</text>
+  <rect x="42" y="740" width="438" height="122" rx="16" fill="white" stroke="#cdd8e6" stroke-width="1.5"/>
+  <use xlink:href="#bq" x="58" y="781"/>
+  <text x="112" y="777" style="font-size:20px;font-weight:700">BigQuery Graph</text>
+  <text x="112" y="809">関係と集計指標</text>
+  <text x="112" y="841">Knowledge Catalog に自動登録</text>
+  <rect x="42" y="877" width="438" height="100" rx="16" fill="white" stroke="#cdd8e6" stroke-width="1.5"/>
+  <use xlink:href="#bq" x="58" y="907"/>
+  <text x="112" y="919" style="font-size:20px;font-weight:700">kurashi_works_moving</text>
+  <text x="112" y="951">BigQuery・10 表</text>
+  <text x="1125" y="478" style="font-size:22px;font-weight:700;fill:#125b35">スポーク：家電 EC</text>
+  <rect x="1120" y="498" width="438" height="99" rx="16" fill="white" stroke="#cdd8e6" stroke-width="1.5"/>
+  <use xlink:href="#catalog" x="1136" y="527.5"/>
+  <text x="1190" y="539.5" style="font-size:20px;font-weight:700">Context Set（家電 EC）</text>
+  <text x="1190" y="571.5">事業別の集計規則</text>
+  <rect x="1120" y="612" width="438" height="113" rx="16" fill="white" stroke="#cdd8e6" stroke-width="1.5"/>
+  <use xlink:href="#catalog" x="1136" y="648.5"/>
+  <text x="1190" y="660.5" style="font-size:20px;font-weight:700">事業別の用語集</text>
+  <text x="1190" y="692.5">用語の定義・同義語・Entry Link</text>
+  <rect x="1120" y="740" width="438" height="122" rx="16" fill="white" stroke="#cdd8e6" stroke-width="1.5"/>
+  <use xlink:href="#bq" x="1136" y="781"/>
+  <text x="1190" y="777" style="font-size:20px;font-weight:700">BigQuery Graph</text>
+  <text x="1190" y="809">関係と集計指標</text>
+  <text x="1190" y="841">Knowledge Catalog に自動登録</text>
+  <rect x="1120" y="877" width="438" height="100" rx="16" fill="white" stroke="#cdd8e6" stroke-width="1.5"/>
+  <use xlink:href="#bq" x="1136" y="907"/>
+  <text x="1190" y="919" style="font-size:20px;font-weight:700">kurashi_works_ec</text>
+  <text x="1190" y="951">BigQuery・9 表</text>
+  <text x="538" y="478" style="font-size:22px;font-weight:700;fill:#ae3219">エージェント</text>
+  <rect x="625" y="498" width="350" height="99" rx="16" fill="white" stroke="#cdd8e6" stroke-width="1.5"/>
+  <use xlink:href="#adk" x="641" y="527.5"/>
+  <text x="695" y="539.5" style="font-size:20px;font-weight:700">ADK エージェント</text>
+  <text x="695" y="571.5">分析用サービスアカウント</text>
+  <rect x="706" y="680" width="350" height="100" rx="16" fill="white" stroke="#cdd8e6" stroke-width="1.5"/>
+  <use xlink:href="#registry" x="722" y="710"/>
+  <text x="776" y="722" style="font-size:20px;font-weight:700">Agent Registry</text>
+  <text x="776" y="754">Skill・Data Agent・MCP</text>
+  <rect x="625" y="877" width="350" height="100" rx="16" fill="white" stroke="#cdd8e6" stroke-width="1.5"/>
+  <use xlink:href="#agent" x="641" y="907"/>
+  <text x="695" y="919" style="font-size:20px;font-weight:700">Data Agent</text>
+  <text x="695" y="951">事業別 2 件・横断 1 件</text>
+  <path d="M266 327V405M1334 327V405" fill="none" stroke="#253955" stroke-width="2.5"/>
+  <text x="369" y="374" style="font-size:17px;font-weight:600" text-anchor="middle">会員 ID で紐付け</text>
+  <text x="1437" y="374" style="font-size:17px;font-weight:600" text-anchor="middle">会員 ID で紐付け</text>
+  <path fill="none" stroke="#253955" stroke-width="2.6" d="M1200 281V359H800V498"/>
+  <path fill="#253955" transform="translate(800 498) rotate(90)" d="M0 0L-14 -7V7Z"/>
+  <text x="905" y="388" style="font-size:17px;font-weight:600" text-anchor="middle">問いに追加</text>
+  <path fill="none" stroke="#253955" stroke-width="2.6" d="M480 548H625"/>
+  <path fill="#253955" transform="translate(625 548) rotate(0)" d="M0 0L-14 -7V7Z"/>
+  <text x="552" y="532" style="font-size:17px;font-weight:600" text-anchor="middle">問いに追加</text>
+  <path fill="none" stroke="#253955" stroke-width="2.6" d="M1120 548H975"/>
+  <path fill="#253955" transform="translate(975 548) rotate(180)" d="M0 0L-14 -7V7Z"/>
+  <text x="1048" y="532" style="font-size:17px;font-weight:600" text-anchor="middle">問いに追加</text>
+  <path fill="none" stroke="#253955" stroke-width="2.6" d="M874 597V680"/>
+  <path fill="#253955" transform="translate(874 680) rotate(90)" d="M0 0L-14 -7V7Z"/>
+  <text x="961" y="648" style="font-size:17px;font-weight:600" text-anchor="middle">接続先の照合</text>
+  <path fill="none" stroke="#253955" stroke-width="2.6" d="M657 597V877"/>
+  <path fill="#253955" transform="translate(657 877) rotate(90)" d="M0 0L-14 -7V7Z"/>
+  <text x="680" y="840" style="font-size:17px;font-weight:600">ask_data_agent</text>
+  <path fill="none" stroke="#253955" stroke-width="2.6" d="M625 927H480"/>
+  <path fill="#253955" transform="translate(480 927) rotate(180)" d="M0 0L-14 -7V7Z"/>
+  <text x="552" y="911" style="font-size:17px;font-weight:600" text-anchor="middle">SQL / GQL</text>
+  <path fill="none" stroke="#253955" stroke-width="2.6" d="M975 927H1120"/>
+  <path fill="#253955" transform="translate(1120 927) rotate(0)" d="M0 0L-14 -7V7Z"/>
+  <text x="1048" y="911" style="font-size:17px;font-weight:600" text-anchor="middle">SQL / GQL</text>
+</svg>

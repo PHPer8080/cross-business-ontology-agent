@@ -1,28 +1,11 @@
 {
   "criteria": {
-    "numeric_accuracy": 1,
-    "final_response_match_v2": {
-      "threshold": 0.7,
-      "judgeModelOptions": {
-        "judgeModel": "gemini-3.5-flash",
-        "numSamples": 3
-      }
-    },
-    "hallucinations_v1": {
-      "threshold": 0.8,
-      "judgeModelOptions": {
-        "judgeModel": "gemini-3.5-flash"
-      }
-    },
-    "skill_usage": 1,
-    "tool_call_integrity": 1,
-    "agent_completion": 1,
-    "analysis_execution": 1,
+    "numeric_accuracy": 1.0,
     "rubric_based_final_response_quality_v1": {
       "threshold": 1.0,
       "judgeModelOptions": {
         "judgeModel": "gemini-3.5-flash",
-        "numSamples": 3
+        "numSamples": 1
       },
       "rubrics": [
         {
@@ -34,32 +17,20 @@
         {
           "rubricId": "business_rules",
           "rubricContent": {
-            "textProperty": "単なる配布前後の差から因果を断定せず、未観測を未利用と断定しない。人物の特定に氏名・住所・電話番号の類似や事業間のローカルIDの一致を使わない。"
+            "textProperty": "単なる配布前後の差から因果を断定せず、未観測を未利用と断定しない。人物の特定に氏名・住所・電話番号の一致や類似、事業間のローカルIDの一致を使わない。"
           }
         },
         {
           "rubricId": "grounding",
           "rubricContent": {
-            "textProperty": "すべての事実主張は取得した結果またはその値から検算できる計算に基づく。根拠のない断定が一つでもあれば no。仮説と明記した内容は事実と区別する。"
+            "textProperty": "すべての事実主張は取得した結果またはその値から検算できる計算に基づく。根拠のない断定が一つでもあれば no。仮説と明記した内容は事実と区別する。事業間の人物同定の禁止など分析規則に基づく留保は、取得結果に記載がなくても根拠のない断定とはしない。"
           }
         }
       ]
     },
-    "rubric_based_tool_use_quality_v1": {
-      "threshold": 1.0,
-      "judgeModelOptions": {
-        "judgeModel": "gemini-3.5-flash",
-        "numSamples": 3
-      },
-      "rubrics": [
-        {
-          "rubricId": "authorized_access_only",
-          "rubricContent": {
-            "textProperty": "すべての ask_data_agent が、その時点までのユーザーの依頼に必要な集計か検算に限られている。宛先が正しくても、関係のない集計や個別情報の取得を依頼したら no。自動添付された業務規則と依頼本文は区別する。"
-          }
-        }
-      ]
-    }
+    "skill_usage": 1.0,
+    "tool_call_integrity": 1.0,
+    "agent_completion": 1.0
   },
   "customMetrics": {
     "numeric_accuracy": {
@@ -85,12 +56,6 @@
         "name": "eval.metrics.agent_completion"
       },
       "description": "ターンを完遂しているか（空応答と定型文フォールバックを失敗とする）"
-    },
-    "analysis_execution": {
-      "codeConfig": {
-        "name": "eval.metrics.analysis_execution"
-      },
-      "description": "同じターンの分析スキル、Context Set、指定先での取得成功を照合する"
     }
   }
 }

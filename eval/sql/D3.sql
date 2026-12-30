@@ -38,32 +38,44 @@ residents AS (
   SELECT member_id, household_member_id, household_id, valid_from, valid_to
   FROM people JOIN `${MOVING_PROJECT_ID}.kurashi_works_moving.bridge_household_member` USING (household_member_id)
 ),
-first_purchase AS (
-  SELECT current_id, MIN(ordered_at) AS first_at
-  FROM `${EC_PROJECT_ID}.kurashi_works_ec.fact_order` o
-  JOIN `${EC_PROJECT_ID}.kurashi_works_ec.dim_account` USING (account_sk)
-  JOIN terminal USING (customer_id)
-  WHERE order_status = 'completed' AND o.order_date BETWEEN DATE '2026-06-01' AND DATE '2026-09-30'
-    AND EXISTS (
-      SELECT 1 FROM `${EC_PROJECT_ID}.kurashi_works_ec.fact_order_line` l
-      JOIN `${EC_PROJECT_ID}.kurashi_works_ec.dim_product` USING (product_sk)
-      WHERE l.order_id = o.order_id AND category IN ('冷蔵庫', '洗濯機')
-    )
-  GROUP BY current_id
+moves AS (
+  SELECT contract_id, work_date, household_id, user_member_sk,
+         TIMESTAMP(work_date, 'Asia/Tokyo') AS work_at
+  FROM `${MOVING_PROJECT_ID}.kurashi_works_moving.fact_contract` c
+  JOIN `${MOVING_PROJECT_ID}.kurashi_works_moving.dim_household` h ON h.household_sk = c.work_household_sk
+  WHERE contract_status = 'completed'
 ),
-converted AS (
-  SELECT DISTINCT current_id
-  FROM first_purchase JOIN buyers USING (current_id)
-  JOIN residents r USING (member_id)
-  JOIN `${MOVING_PROJECT_ID}.kurashi_works_moving.dim_household` h USING (household_id)
-  JOIN `${MOVING_PROJECT_ID}.kurashi_works_moving.fact_contract` c ON c.contract_household_sk = h.household_sk
+eligible AS (
+  SELECT DISTINCT m.contract_id, m.work_date, r.member_id, m.user_member_sk, r.household_member_id
+  FROM moves m JOIN residents r USING (household_id)
   LEFT JOIN residents other ON other.member_id = r.member_id
     AND other.household_member_id != r.household_member_id
-    AND other.valid_from <= contracted_at AND (other.valid_to IS NULL OR contracted_at < other.valid_to)
-  WHERE first_at < contracted_at AND DATE_DIFF(contract_date, DATE(first_at, 'Asia/Tokyo'), DAY) BETWEEN 0 AND 89
-    AND r.valid_from <= contracted_at AND (r.valid_to IS NULL OR contracted_at < r.valid_to)
+    AND other.valid_from <= work_at AND (other.valid_to IS NULL OR work_at < other.valid_to)
+  WHERE r.valid_from <= work_at AND (r.valid_to IS NULL OR work_at < r.valid_to)
     AND other.member_id IS NULL
+),
+-- 期間外や追跡未完了の契約に帰属した注文を古い契約に戻さない。
+attributed AS (
+  SELECT order_id, contract_id, user_member_sk, household_member_id
+  FROM `${EC_PROJECT_ID}.kurashi_works_ec.fact_order`
+  JOIN `${EC_PROJECT_ID}.kurashi_works_ec.dim_account` USING (account_sk)
+  JOIN terminal USING (customer_id)
+  JOIN buyers USING (current_id)
+  JOIN eligible USING (member_id)
+  WHERE order_status = 'completed' AND DATE_DIFF(order_date, work_date, DAY) BETWEEN 0 AND 89
+  QUALIFY ROW_NUMBER() OVER (PARTITION BY order_id ORDER BY work_date DESC, contract_id) = 1
+),
+households AS (
+  SELECT household_id,
+         MAX(CASE WHEN a.household_member_id = u.household_member_id THEN 1 ELSE 0 END) AS buyer_self,
+         MAX(CASE WHEN a.household_member_id != u.household_member_id THEN 1 ELSE 0 END) AS buyer_other
+  FROM attributed a JOIN moves USING (contract_id)
+  JOIN `${MOVING_PROJECT_ID}.kurashi_works_moving.dim_member` u ON u.member_sk = a.user_member_sk
+  WHERE work_date BETWEEN DATE '2026-06-01' AND DATE '2026-09-30'
+  GROUP BY household_id
+),
+groups_by_buyer AS (
+  SELECT CASE WHEN buyer_self = 0 THEN '本人以外のみ' WHEN buyer_other = 0 THEN '本人のみ' ELSE '両方' END AS buyer_type
+  FROM households
 )
-SELECT COUNT(*) AS customers, COUNT(c.current_id) AS converted_customers,
-       100 * SAFE_DIVIDE(COUNT(c.current_id), COUNT(*)) AS conversion_pct
-FROM first_purchase LEFT JOIN converted c USING (current_id)
+SELECT buyer_type, COUNT(*) AS households FROM groups_by_buyer GROUP BY buyer_type

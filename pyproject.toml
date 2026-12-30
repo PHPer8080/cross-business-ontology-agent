@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Cross-business ontology agent (Google ADK + Gemini + Conversational Analytics)"
 readme = "README.md"
 requires-python = ">=3.12"
-license = "LicenseRef-MITNC-1.0"
+license = "LicenseRef-MITNC-1.1"
 license-files = ["LICENSE"]
 dependencies = [
     "google-adk[bigquery-analytics,eval]==2.16.1",

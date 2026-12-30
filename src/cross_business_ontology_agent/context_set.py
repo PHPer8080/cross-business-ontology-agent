@@ -67,9 +67,10 @@ def build_context_reader(url: str, credentials: Credentials, targets: dict[str, 
         return "\n\n".join(bodies)
 
     async def load_context_set(data_agent_name: str, tool_context: ToolContext) -> dict:
-        tool_context.state["temp:context_set"] = None
         if data_agent_name not in targets:
             return {"error": UNAVAILABLE}
+        # 並列呼び出しでも取得開始時点で宛先を固定し、検証完了まで照会を許可しない。
+        tool_context.state["temp:context_set"] = (tool_context.invocation_id, data_agent_name, None)
         try:
             body = await asyncio.to_thread(fetch, data_agent_name)
         except (GoogleAuthError, RequestException, KeyError, IndexError, ValueError, TypeError, AttributeError):

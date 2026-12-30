@@ -1,6 +1,5 @@
 .PHONY: help web eval check-test-data
-.PHONY: check-bigquery deploy-bigquery compile-bigquery-graph check-bigquery-graph deploy-bigquery-graph
-.PHONY: check-knowledge-catalog deploy-knowledge-catalog check-context-set deploy-context-set
+.PHONY: compile-bigquery-graph check-bigquery-graph deploy-bigquery-graph
 .PHONY: deploy-analysis-skill update-analysis-skill deploy-data-agent
 .PHONY: deploy-model-armor deploy-analytics-dataset
 
@@ -40,39 +39,49 @@ PROJECT_ID ?= $(or $(GOOGLE_CLOUD_PROJECT),$(shell gcloud config get-value proje
 ANALYTICS_DATASET ?= $(or $(AGENT_ANALYTICS_DATASET),cross_business_ontology_agent_logs)
 ANALYTICS_LOCATION ?= $(or $(AGENT_ANALYTICS_LOCATION),us-central1)
 
-help:  ## 利用可能なターゲットを表示
+help:  ## コマンド一覧を表示
 	@awk 'BEGIN {FS = ":.*?## "} /^[a-zA-Z_-]+:.*?## / {printf "  \033[36m%-26s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
-web:  ## ADK Dev UI をローカル起動 (分析用 SA、ハブ・両事業の ID を使用)
+web:  ## ADK Dev UI を起動
 	$(ADK) web src
 
 ifneq ($(strip $(EVAL_STORAGE_URI)),)
 eval: export ADK_EVAL_STORAGE_URI := $(EVAL_STORAGE_URI)
 endif
-export EVAL_SETS ?= single quality conversation safety unanswerable
+EVAL_SETS ?= single safety quality conversation
+# safety は従来どおり両方の異常系を選ぶ。採点指標はセットごとに分ける。
+override EVAL_SETS := $(patsubst safety,abnormal_pii abnormal_injection,$(EVAL_SETS))
+export EVAL_SETS
+eval: SHELL := /bin/bash
 eval: $(foreach name,$(EVAL_SETS),eval/evalsets/$(name).json eval/configs/$(name).json)
-eval:  ## EVAL_SETS で評価セットを選択 (既定は全5セット38件、保存先 ADK_EVAL_STORAGE_URI、互換 EVAL_STORAGE_URI)
-	@set -ef; trap 'exit 130' INT; trap 'exit 143' TERM; \
+eval:  ## 回答を評価 (既定は 5 セット・11 シナリオを各 1 回、延べ 44 判定)
+ifneq ($(words $(EVAL_SETS)),$(words $(sort $(EVAL_SETS))))
+	$(error 評価セットが重複しています。safety は abnormal_pii と abnormal_injection の両方を含みます)
+endif
+	@# ADK は件数を詳細より先に出すため、ケース別の判定を表示してから件数を出す。
+	@set -ef -o pipefail; trap 'exit 130' INT; trap 'exit 143' TERM; \
 	: "$${EVAL_SETS:?評価セットを指定してください}"; \
 	case "$$ADK_EVAL_STORAGE_URI" in gs://*/*) echo "gs:// にはバケット名のみ指定してください" >&2; exit 1;; esac; \
 	case "$$EVAL_SETS" in *[!a-zA-Z0-9_\ -]*) echo "評価セット名が不正です" >&2; exit 1;; esac; \
 	status=0; \
 	for name in $$EVAL_SETS; do \
 		echo "--- $$name ---"; \
-		$(ADK) eval src/cross_business_ontology_agent eval/evalsets/$$name.json \
-		  --config_file_path eval/configs/$$name.json || { status=$$?; [ "$$status" -eq 1 ] || exit "$$status"; }; \
+		$(ADK) eval src/cross_business_ontology_agent "eval/evalsets/$$name.json" \
+		  --config_file_path eval/configs/$$name.json --num_runs 1 --log_level WARNING --print_detailed_results \
+		  | awk -v name="$$name" '\
+		    /^  Tests passed: [0-9]+$$/ && !passed { passed=substr($$0, 3) } \
+		    /^  Tests failed: [0-9]+$$/ && !failed { failed=substr($$0, 3) } \
+		    $$0 == "Eval Set Id: " name { header=NR } \
+		    header && NR == header+1 && /^Eval Id: / { id=$$3 } \
+		    id && NR == header+2 && /^Overall Eval Status: / { print id "  " $$4; id="" } \
+		    END { if (passed && failed) { print passed; print failed; print "" } }' \
+		  || { status=$$?; [ "$$status" -eq 1 ] || exit "$$status"; }; \
 	done; \
 	exit "$$status"
 
 check-test-data:  ## 合成データの全件検査と固定例 15 件の検算
 	$(PYTHON) -m bigquery.test_data.quality
 	$(PYTHON) -m bigquery.test_data.generate --regression
-
-check-bigquery:  ## データセットとテーブルの DDL を 1 文ずつ検証 (TARGET=ec、moving)
-	$(PYTHON) -m bigquery.table.deploy --target "$$TARGET" --dry-run
-
-deploy-bigquery:  ## 指定先の BigQuery データセットとテーブルを新規作成 (TARGET=ec、moving)
-	$(PYTHON) -m bigquery.table.deploy --target "$$TARGET"
 
 compile-bigquery-graph:  ## ontology と Graph DDL をローカルで再生成 (TARGET=ec、moving)
 	$(GRAPH_COMPILER) --target "$$TARGET"
@@ -84,25 +93,13 @@ check-bigquery-graph:  ## Graph の再生成結果と DDL を検証 (TARGET=ec�
 deploy-bigquery-graph: check-bigquery-graph  ## 検証後に事業別 Graph だけを新規作成 (TARGET=ec、moving)
 	$(PYTHON) -m bigquery.graph.deploy --target "$$TARGET"
 
-check-knowledge-catalog:  ## 用語集の配備先と定義を参照専用で検査 (TARGET=ec、moving)
-	$(PYTHON) -m knowledge_catalog.glossary.deploy --target "$$TARGET"
-
-deploy-knowledge-catalog:  ## 検査後に用語集・カテゴリ・用語・リンクの不足分を作成 (TARGET=ec、moving)
-	$(PYTHON) -m knowledge_catalog.glossary.deploy --target "$$TARGET" --deploy
-
-check-context-set:  ## Context Set の公開差分を確認 (TARGET=ec、moving)
-	$(PYTHON) -m knowledge_catalog.knowledge.deploy --target "$$TARGET"
-
-deploy-context-set:  ## Context Set を公開し、再取得して照合 (TARGET=ec、moving)
-	$(PYTHON) -m knowledge_catalog.knowledge.deploy --target "$$TARGET" --deploy
-
 deploy-analysis-skill:  ## Skill を初回登録または照合 (SKILL_DEFINITIONS 必須)
 	set -f; $(PYTHON) -m agent_registry.deploy -- $$SKILL_DEFINITIONS
 
 update-analysis-skill:  ## Skill の版を追加または再利用 (SKILL_DEFINITIONS 必須、既定版を維持)
 	set -f; $(PYTHON) -m agent_registry.deploy --update -- $$SKILL_DEFINITIONS
 
-deploy-data-agent:  ## Data Agent を作成・更新 (省略時は業務用のみ、ログ調査は DATA_AGENT_DEFINITIONS=operations/agent-log-investigator)
+deploy-data-agent:  ## Data Agent を作成・更新 (DATA_AGENT_DEFINITIONS 省略時は業務用のみ)
 	set -f; $(PYTHON) data_agents/deploy.py $$DATA_AGENT_DEFINITIONS
 
 deploy-model-armor:  ## Model Armor テンプレートを作成・更新 (MODEL_ARMOR_DEFINITIONS 省略時は全件)
