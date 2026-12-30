@@ -26,7 +26,7 @@ def upsert(session: AuthorizedSession, definition: Path, project_id: str, locati
     endpoint = f"https://modelarmor.{location}.rep.googleapis.com/v1"
     parent = f"projects/{project_id}/locations/{location}"
     name = f"{parent}/templates/{template_id(definition)}"
-    body = json.loads(definition.read_text())
+    body = json.loads(definition.read_text(encoding="utf-8"))
 
     existing = session.get(f"{endpoint}/{name}", timeout=TIMEOUT_SECONDS)
     if existing.status_code == 200:
@@ -54,9 +54,14 @@ def upsert(session: AuthorizedSession, definition: Path, project_id: str, locati
 
 
 def resolve_definitions(names: list[str]) -> list[Path]:
+    if DEFINITIONS_DIR.is_symlink() or not DEFINITIONS_DIR.is_dir():
+        logger.error("定義ディレクトリが不正です: %s", DEFINITIONS_DIR)
+        sys.exit(1)
     if not names:
         names = [path.name for path in sorted(DEFINITIONS_DIR.glob("*.json"))]
     definitions = []
+    seen_ids = set()
+    existing_names = {entry.name for entry in DEFINITIONS_DIR.iterdir()}
     for name in names:
         parsed = Path(name)
         path = DEFINITIONS_DIR / f"{parsed.stem}.json"
@@ -64,11 +69,17 @@ def resolve_definitions(names: list[str]) -> list[Path]:
             parsed.name != name
             or parsed.suffix not in ("", ".json")
             or path.name.lower().startswith(("credentials", "service-account", "."))
+            or path.name not in existing_names
             or path.is_symlink()
             or not path.is_file()
         ):
-            logger.error("定義ファイルが見つかりません: %s", path)
+            logger.error("定義ファイルが見つかりません: %s", name)
             sys.exit(1)
+        identifier = template_id(path)
+        if identifier in seen_ids:
+            logger.error("Model Armor テンプレート ID が重複しています: %s (%s)", identifier, name)
+            sys.exit(1)
+        seen_ids.add(identifier)
         definitions.append(path)
     return definitions
 

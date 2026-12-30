@@ -139,9 +139,16 @@ make deploy-analysis-skill SKILL_REVISIONS=
 make deploy-analysis-skill
 ```
 
+承認済み原稿の版を追加するときは、現在の `SKILL_REVISIONS` を維持したまま `make update-analysis-skill` を使います。
+
 ### 5. ハブに Data Agent と Model Armor を配備する
 
-`global` に Data Agent 3 件、`us-central1` に入力・応答検査用テンプレートを配備します。既存の設定がある場合は更新されます。
+`global` に [業務用 Data Agent 3 件](data_agents/definitions/business/)、
+`us-central1` に入力・応答検査用テンプレートを配備します。既存の設定がある場合は更新されます。
+`DATA_AGENT_DEFINITIONS` を省略すると `business/` のみ対象になり、
+個別指定は `business/<name>` または `operations/<name>` 形式です。
+テンプレート `kurashi-works-analysis` は `logSanitizeOperations: true` で
+検査実行ログを Cloud Logging に記録します。
 
 ```bash
 make deploy-data-agent
@@ -230,4 +237,6 @@ Vertex AI 評価サービスに委譲する 2 指標の内部処理回数は ADK
 補助監査は `uv run --locked python eval/audit.py` で実行します。
 監査対象は宛先照合 `access_scope`、対話の数値・分岐ヒント、提案要件の強制判定、
 確認前照会、SQL/GQL・Graph・`IDENTITY_MATCH` 記録、手数の合算です。
-必須指標の欠測は未評価です。対話の全段階の数値照合と Model Armor 実行証跡の確認は別工程のため、ADK の合格表示だけでは全件の判定は完了しません。
+必須指標の欠測は未評価です。対話の全段階の数値照合と Cloud Logging
+（`modelarmor.googleapis.com/sanitize_operations`）での Model Armor 実行証跡確認は別工程のため、
+ADK の合格表示だけでは全件の判定は完了しません。
