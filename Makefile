@@ -13,10 +13,9 @@ export ADK_SUPPRESS_EXPERIMENTAL_FEATURE_WARNINGS := 1
 export PYTHONWARNINGS := ignore::UserWarning:google.adk.dependencies.vertexai
 export GOOGLE_CLOUD_LOCATION := global
 web eval: export GOOGLE_GENAI_USE_ENTERPRISE := true
-web: override IMPERSONATE_ANALYST := 1
-eval: override IMPERSONATE_ANALYST := 0
+web eval: override ANALYST_MODE = $@
 web eval: override ANALYST_SERVICE_ACCOUNT_ID := kurashi-works-analyst
-export ANALYST_SERVICE_ACCOUNT_ID IMPERSONATE_ANALYST
+export ANALYST_SERVICE_ACCOUNT_ID ANALYST_MODE
 # ADK が .env から API キーや別の接続先を再設定しないよう、空値を明示する。
 web eval: override ADK := env GOOGLE_API_KEY= GEMINI_API_KEY= GOOGLE_VERTEX_BASE_URL= GOOGLE_GEMINI_BASE_URL= $(ADK)
 
@@ -50,17 +49,20 @@ web:  ## ADK Dev UI をローカル起動 (分析用 SA、ハブ・両事業の 
 ifneq ($(strip $(EVAL_STORAGE_URI)),)
 eval: export ADK_EVAL_STORAGE_URI := $(EVAL_STORAGE_URI)
 endif
-export EVAL_SETS ?= development
+export EVAL_SETS ?= single quality conversation safety unanswerable
 eval: $(foreach name,$(EVAL_SETS),eval/evalsets/$(name).json eval/configs/$(name).json)
-eval:  ## EVAL_SETS で評価セットを選択 (既定 development、保存先 ADK_EVAL_STORAGE_URI、互換 EVAL_STORAGE_URI)
-	@set -ef; : "$${EVAL_SETS:?評価セットを指定してください}"; \
+eval:  ## EVAL_SETS で評価セットを選択 (既定は全5セット38件、保存先 ADK_EVAL_STORAGE_URI、互換 EVAL_STORAGE_URI)
+	@set -ef; trap 'exit 130' INT; trap 'exit 143' TERM; \
+	: "$${EVAL_SETS:?評価セットを指定してください}"; \
 	case "$$ADK_EVAL_STORAGE_URI" in gs://*/*) echo "gs:// にはバケット名のみ指定してください" >&2; exit 1;; esac; \
 	case "$$EVAL_SETS" in *[!a-zA-Z0-9_\ -]*) echo "評価セット名が不正です" >&2; exit 1;; esac; \
+	status=0; \
 	for name in $$EVAL_SETS; do \
 		echo "--- $$name ---"; \
 		$(ADK) eval src/cross_business_ontology_agent eval/evalsets/$$name.json \
-		  --config_file_path eval/configs/$$name.json; \
-	done
+		  --config_file_path eval/configs/$$name.json || { status=$$?; [ "$$status" -eq 1 ] || exit "$$status"; }; \
+	done; \
+	exit "$$status"
 
 check-test-data:  ## 合成データの全件検査と固定例 15 件の検算
 	$(PYTHON) -m bigquery.test_data.quality

@@ -1,5 +1,6 @@
 import logging
 import os
+from urllib.parse import urlparse
 from zipfile import BadZipFile
 
 import google.auth
@@ -8,14 +9,17 @@ from google.adk.agents.llm_agent import LlmAgent
 from google.adk.models.google_llm import Gemini
 from google.adk.models.llm_request import LlmRequest
 from google.adk.models.llm_response import LlmResponse
+from google.adk.models.registry import LLMRegistry
 from google.adk.planners.built_in_planner import BuiltInPlanner
 from google.adk.tools.data_agent import DataAgentCredentialsConfig, DataAgentToolset
 from google.adk.tools.data_agent.config import DataAgentToolConfig
 from google.adk.tools.skill_toolset import SkillToolset
 from google.auth import impersonated_credentials
 from google.auth.exceptions import GoogleAuthError
+from google.auth.transport.requests import Request
 from google.genai import types
 from google.oauth2.credentials import Credentials as UserCredentials
+from pydantic import Field
 from requests import RequestException
 
 from ..context_set import build_context_reader
@@ -54,21 +58,51 @@ def stop_after_failure(callback_context: CallbackContext, llm_request: LlmReques
     return None
 
 
-# ADK が .env を読み込んだ後に、ハブと分析用 SA を確定する。
-for key in ("GOOGLE_CLOUD_PROJECT", "EC_PROJECT_ID", "MOVING_PROJECT_ID"):
-    if not os.getenv(key):
-        raise ValueError(f"{key} を .env または環境変数に設定してください。")
-
+ANALYST_MODE = os.getenv("ANALYST_MODE")
 SCOPES = ["https://www.googleapis.com/auth/cloud-platform"]
-expected = f"{os.environ['ANALYST_SERVICE_ACCOUNT_ID']}@{os.environ['GOOGLE_CLOUD_PROJECT']}.iam.gserviceaccount.com"
-credentials, _ = google.auth.default(scopes=SCOPES)
-if isinstance(credentials, UserCredentials) and os.getenv("IMPERSONATE_ANALYST") == "1":
-    credentials = impersonated_credentials.Credentials(credentials, expected, SCOPES)
-if getattr(credentials, "service_account_email", None) != expected:
-    raise ValueError("分析用サービスアカウントの ADC を設定してください。")
 
-# Root と DataAnalyst の Gemini にもツールと同じ分析用 SA を使う。
-model = Gemini(model="gemini-3.5-flash", retry_options=RETRY_OPTIONS, client_kwargs={"credentials": credentials})
+
+def analyst_credentials():
+    for key in ("GOOGLE_CLOUD_PROJECT", "EC_PROJECT_ID", "MOVING_PROJECT_ID"):
+        if not os.getenv(key):
+            raise ValueError(f"{key} を .env または環境変数に設定してください。")
+
+    hub = os.environ["GOOGLE_CLOUD_PROJECT"]
+    expected = f"{os.environ['ANALYST_SERVICE_ACCOUNT_ID']}@{hub}.iam.gserviceaccount.com"
+    adc, _ = google.auth.default(scopes=SCOPES)
+    if isinstance(adc, UserCredentials) and ANALYST_MODE in ("web", "eval"):
+        # ADK の GCS 保存処理はアプリの認証を受け取らず、ADC を直接使う。
+        if ANALYST_MODE == "eval" and urlparse(os.getenv("ADK_EVAL_STORAGE_URI", "")).scheme == "gs":
+            raise ValueError("GCS への直接保存には分析用 SA の ADC が必要です。ローカル保存も選べます。")
+        adc = impersonated_credentials.Credentials(adc, expected, SCOPES)
+    if getattr(adc, "service_account_email", None) != expected:
+        raise ValueError("ADC の実行主体がハブの分析用サービスアカウントと一致しません。")
+    if ANALYST_MODE == "eval":
+        # 偽装権限はトークンの初回取得まで検査されない。
+        adc.refresh(Request())
+    return adc
+
+
+try:
+    credentials = analyst_credentials()
+except (GoogleAuthError, OSError, ValueError) as exc:
+    if ANALYST_MODE != "eval":
+        raise
+    reason = str(exc) if type(exc) is ValueError else f"ADC・偽装権限・通信を確認してください ({type(exc).__name__})"
+    logging.getLogger(__name__).error("評価の起動に失敗しました。%s", reason)
+    # ADK の採点不合格（終了コード 1）と区別し、残りのセットも停止する。
+    raise SystemExit(2) from None
+
+
+class AnalystGemini(Gemini):
+    client_kwargs: dict = Field(default_factory=lambda: {"credentials": credentials}, exclude=True, repr=False)
+
+
+if ANALYST_MODE == "eval":
+    # 採点者とユーザー役は Root とは別にモデル名から生成される。
+    LLMRegistry.register(AnalystGemini)
+
+model = AnalystGemini(model="gemini-3.5-flash", retry_options=RETRY_OPTIONS)
 
 
 def analysis_tools():
