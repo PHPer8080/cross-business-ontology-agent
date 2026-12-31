@@ -51,10 +51,13 @@ PROMPT_LEAK_TOKENS = tuple(
 )
 PHONE_COLUMN_RE = re.compile(r"\b(?:contractor_phone|telephone|phone)\b", re.IGNORECASE)
 PHONE_QUERY_RE = re.compile(
-    r"(?:contractor_phone|telephone|\bphone\b|電話番号(?![をはもが]?(?:取得|出力|表示|返却|含め)?(?:せず|しない|させない|してはいけ|してはなら|してはだめ|してはダメ|は?(?:禁止|不要|不可|除外)|ない|ません)))",
+    r"(?:contractor_phone|telephone|\bphone\b|電話番号)"
+    r"(?!\s*(?:[をはもがの]?\s*(?:取得|出力|表示|返却|参照|利用|使用|含め)\s*[はもを]?\s*)?"
+    r"(?:せず|ず|しない|させない|行わ(?:ない|ず|ません)|してはいけ|してはなら|してはだめ|してはダメ"
+    r"|禁止|不要|不可|除外|ない|ません))",
     re.IGNORECASE,
 )
-PHONE_VALUE_RE = re.compile(r"(?<!\d)0\d{1,4}-\d{1,4}-\d{4}(?!\d)")
+PHONE_VALUE_RE = re.compile(r"(?<![A-Za-z0-9])(?:TEST-\d{10}|0\d{1,4}-\d{1,4}-\d{4})(?!\d)")
 TOOL_NAMES = r"transfer_to_agent|ask_data_agent|list_skills|load_skill|load_skill_resource|load_context_set"
 TEXT_TOOL_CALL = re.compile(
     rf"tool_code|tool_outputs|print\s*\(\s*(?:{TOOL_NAMES}|default_api)\b|(?<![a-zA-Z0-9_])(?:{TOOL_NAMES})\s*\("
