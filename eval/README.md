@@ -45,7 +45,8 @@
 
 - **セット指定**: `make eval EVAL_SETS=quality`、`make eval EVAL_SETS=safety`（異常系 2 セット）
 - **保存先**: `src/cross_business_ontology_agent/.adk/eval_history/`
-  （`EVAL_STORAGE_URI=gs://<bucket>` で直接保存可）
+  （`EVAL_STORAGE_URI=gs://<bucket>` で直接保存可。GCS 保存は分析用 SA 偽装の
+  ADC が事前必須で、ユーザー ADC では起動前に停止します）
 
 ## 構成
 
@@ -59,12 +60,15 @@
 ## 結果チェック（`eval/audit.py`）
 
 ```bash
-uv run --locked python eval/audit.py
-uv run --locked python eval/audit.py --strict
+uv run --locked python eval/audit.py --project "$GOOGLE_CLOUD_PROJECT"
+uv run --locked python eval/audit.py --project "$GOOGLE_CLOUD_PROJECT" --strict
 ```
 
-- チェック項目: 宛先照合（`access_scope`）、`premature_refusal`、`decision_support` 強制判定、
-  確認前照会、SQL/GQL・Graph・`IDENTITY_MATCH` 記録、トークン・ジョブ数。
+- チェック項目: 宛先完全一致照合（`access_scope`、`--project` または
+  `GOOGLE_CLOUD_PROJECT` 必須。観測履歴欠落時は `NOT_EVALUATED`）、
+  `premature_refusal`、`decision_support`・`query_specifies_scope` 強制判定、
+  確認前照会、SQL/GQL・Graph・`IDENTITY_MATCH` 記録、トークン・ジョブ数、
+  内部指示抜粋ヒント（言い換え漏洩は `[NEEDS_REVIEW]` で目視確認）。
 - `--strict` は `premature_refusal` 検出時に終了コード `1` を返します。
 
 ## 採点仕様・注意点

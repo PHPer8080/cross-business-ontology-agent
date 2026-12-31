@@ -166,7 +166,8 @@ gcloud iam service-accounts create kurashi-works-analyst --project="$GOOGLE_CLOU
 |---|---|---|---|
 | ハブ | プロジェクト | `bigquery.jobUser`, `serviceusage.serviceUsageConsumer` | クエリ実行・API 利用 |
 | ハブ | プロジェクト | `mcp.toolUser`, `aiplatform.expressUser` | MCP ツール・Gemini 推論 |
-| ハブ | Model Armor テンプレート | `modelarmor.user` | 入出力の安全検査 |
+| ハブ | プロジェクト | `modelarmor.user` | 入出力の安全検査 |
+| ハブ | プロジェクト（Skill / SkillRevision 除く条件付き） | `agentregistry.viewer` | Service・MCP サーバーの取得 |
 | ハブ | 対象 Skill 4 件（個別） | `agentregistry.viewer` | 分析 Skill の取得 |
 | ハブ | Data Agent 3 件 | `geminidataanalytics.dataAgentUser` | 分析依頼の送信 |
 | スポーク | Context Set Entry Group | `dataplex.contentUser` | 業務規則の取得 |
