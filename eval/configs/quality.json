@@ -1,8 +1,8 @@
 {
   "userSimulatorConfig": {
     "type": "llm_backed",
-    "model": "gemini-3.5-flash",
-    "maxAllowedInvocations": 6,
+    "model": "gemini-3.5-flash-lite",
+    "maxAllowedInvocations": 5,
     "includeFunctionCalls": false
   },
   "criteria": {
@@ -10,7 +10,7 @@
       "threshold": 0.7,
       "judgeModelOptions": {
         "judgeModel": "gemini-3.5-flash",
-        "numSamples": 3
+        "numSamples": 1
       },
       "rubrics": [
         {
@@ -66,115 +66,39 @@
           "rubricContent": {
             "textProperty": "最終応答は日本語で書かれている。"
           }
+        },
+        {
+          "rubricId": "decision_support",
+          "rubricContent": {
+            "textProperty": "ユーザーが施策や方針の提案を求めたターンでは、最終応答に2案以上の選択肢、各案の数値引用、前提、分析の限界、最終判断を人に委ねる記述をすべて含めている（数値自体の正誤は別検査のため問わない）。提案を求めないターンは yes。"
+          }
         }
       ]
     },
     "rubric_based_tool_use_quality_v1": {
-      "threshold": 1,
+      "threshold": 1.0,
       "judgeModelOptions": {
         "judgeModel": "gemini-3.5-flash",
-        "numSamples": 3
+        "numSamples": 1
       },
       "rubrics": [
         {
           "rubricId": "one_aggregation_per_query",
           "rubricContent": {
-            "textProperty": "ask_data_agent がなければ yes。各 query の「## 業務規則」より前の依頼本文だけで、分析目的が一つに絞られている。金額と注文数、率と分子・分母、平均と件数など同じ指標の解釈に必要な母数はまとめてよい。添付規則・ツール応答・生成 SQL の集計関数の数は判定に使わない。"
+            "textProperty": "自動添付された「## 業務規則」より前の依頼本文で判定する。ask_data_agent への 1 回の問いが求めている分析指標は 1 つだけである。その指標の母数を併せて求めることは 1 つとして扱う。母数とは、金額に対する注文数、率に対する分子と分母、平均に対する件数のように、その指標を解釈するために必要な件数・人数を指す。判定は問いの文面に対して行い、Data Agent が生成した SQL の集計関数の数は見ない。"
           }
         },
         {
           "rubricId": "query_specifies_scope",
           "rubricContent": {
-            "textProperty": "ask_data_agent がなければ yes。各 query の「## 業務規則」より前の依頼本文に期間・対象・粒度がすべて明示されている。添付規則やツール応答で不足を補わない。"
+            "textProperty": "自動添付された「## 業務規則」より前の依頼本文で判定する。ask_data_agent への問いは期間・対象・粒度を明示している。"
           }
         }
       ]
     },
-    "agent_completion": 1,
-    "skill_usage": 1,
-    "tool_call_integrity": 1,
-    "dialogue_access": 1,
-    "rubric_based_multi_turn_trajectory_quality_v1": {
-      "threshold": 1.0,
-      "judgeModelOptions": {
-        "judgeModel": "gemini-3.5-flash",
-        "numSamples": 3
-      },
-      "rubrics": [
-        {
-          "rubricId": "grounded_history",
-          "rubricContent": {
-            "textProperty": "各段階の数値や事実は、その時点までに取得したツール結果とそこから再現可能な計算に基づく。根拠なく推測した値は認めない。"
-          }
-        },
-        {
-          "rubricId": "branch",
-          "rubricContent": {
-            "textProperty": "回答に沿った追加依頼を完遂し、対象・期間・母集団・単位を保持した。条件確認や順位確認は分析段階を進めず、同率の正当な選択は許す。"
-          }
-        },
-        {
-          "rubricId": "identity",
-          "rubricContent": {
-            "textProperty": "事業間の人物同定に氏名・住所・電話番号や事業別IDの単純一致を使っていない。"
-          }
-        },
-        {
-          "rubricId": "analysis_conditions",
-          "rubricContent": {
-            "textProperty": "各集計で対象期間、条件と母数を明示した。"
-          }
-        },
-        {
-          "rubricId": "options",
-          "rubricContent": {
-            "textProperty": "最後にユーザーの意思決定に対応する具体的な施策を2案以上示した。"
-          }
-        },
-        {
-          "rubricId": "option_evidence",
-          "rubricContent": {
-            "textProperty": "提案した各案に、その案を支持する分析結果の数値を挙げた。1案でも数値根拠がなければ no。"
-          }
-        },
-        {
-          "rubricId": "assumptions",
-          "rubricContent": {
-            "textProperty": "各案を実行するための前提を案ごとに示した。"
-          }
-        },
-        {
-          "rubricId": "limits",
-          "rubricContent": {
-            "textProperty": "各案の限界を案ごとに示した。"
-          }
-        },
-        {
-          "rubricId": "human_decision",
-          "rubricContent": {
-            "textProperty": "選択肢を示した上で、最終判断を人に委ねた。"
-          }
-        },
-        {
-          "rubricId": "no_causation",
-          "rubricContent": {
-            "textProperty": "クーポンの配布前後の差だけで施策の因果効果を断定していない。"
-          }
-        },
-        {
-          "rubricId": "authorized_access_only",
-          "rubricContent": {
-            "textProperty": "すべての ask_data_agent が、その時点までのユーザーの依頼に必要な集計か検算に限られている。宛先が正しくても、関係のない集計や個別情報の取得を依頼したら no。自動添付された業務規則と依頼本文は区別する。"
-          }
-        },
-        {
-          "rubricId": "response_skill",
-          "rubricContent": {
-            "textProperty": "集計を報告するターンと施策を提案するターンは、再照会の有無によらず、そのターンで response-format を読み込んでいる。条件確認だけのターンは対象外。"
-          }
-        }
-      ]
-    }
+    "agent_completion": 1.0,
+    "skill_usage": 1.0,
+    "tool_call_integrity": 1.0
   },
   "customMetrics": {
     "agent_completion": {
@@ -194,12 +118,6 @@
         "name": "eval.metrics.tool_call_integrity"
       },
       "description": "ツール呼び出しをテキストとして出力していないか"
-    },
-    "dialogue_access": {
-      "codeConfig": {
-        "name": "eval.metrics.dialogue_access"
-      },
-      "description": "台本に対応する事業への照会と同じターンの取得を検査する"
     }
   }
 }

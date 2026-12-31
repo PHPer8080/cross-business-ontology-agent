@@ -172,8 +172,9 @@ def deploy(session, target, project, root, apply):
     key = dataset.replace("_", "-")
     glossary = f"{root}/glossaries/{key}"
     term_path = f"{root}/entryGroups/@dataplex/entries/{glossary}/terms/"
-    group = f"{root}/entryGroups/@bigquery/entries"
-    table_path = f"{group}/bigquery.googleapis.com/projects/{project}/datasets/{dataset}/tables/"
+    table_path = (
+        f"{root}/entryGroups/@bigquery/entries/bigquery.googleapis.com/projects/{project}/datasets/{dataset}/tables/"
+    )
 
     def normalize(name):
         return name.replace(f"projects/{project}/locations/{LOCATION}/", root + "/")

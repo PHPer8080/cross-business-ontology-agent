@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Cross-business ontology agent (Google ADK + Gemini + Conversational Analytics)"
 readme = "README.md"
 requires-python = ">=3.12"
-license = "LicenseRef-MITNC-1.0"
+license = "LicenseRef-MITNC-1.1"
 license-files = ["LICENSE"]
 dependencies = [
     "google-adk[bigquery-analytics,eval]==2.16.1",
@@ -26,10 +26,11 @@ build-backend = "hatchling.build"
 exclude = [
     "/src/**/skills", "/src/**/SKILL.md", "/src/**/references",
     "/agent_registry",
+    "/data_agents/definitions/operations",
 ]
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/cross_business_ontology_agent", "data_agents", "model_armor"]
+packages = ["src/cross_business_ontology_agent", "data_agents"]
 
 [tool.hatch.build.force-include]
 "agent_registry/settings.py" = "agent_registry/settings.py"

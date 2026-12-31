@@ -1,5 +1,5 @@
-# Usage: GOOGLE_CLOUD_PROJECT=<project_id> python data_agents/deploy.py [name ...]
-# ファイル名を Data Agent ID に使い、参照先のデータセットは JSON で指定する。
+# Usage: GOOGLE_CLOUD_PROJECT=<project_id> python data_agents/deploy.py [<group>/<name>[.json] ...]
+# <group> は business または operations。ファイル名を Data Agent ID に使い、参照先のデータセットは JSON で指定する。
 
 import logging
 import os
@@ -16,6 +16,8 @@ logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
 logger = logging.getLogger(__name__)
 
 DEFINITIONS_DIR = Path(__file__).parent / "definitions"
+DEFAULT_GROUP = "business"
+GROUPS = ("business", "operations")
 # Conversational Analytics の Data Agent は global のみ対応 (他リージョンは 403)
 LOCATION = "global"
 UPDATE_MASK_PATHS = ["display_name", "description", "data_analytics_agent"]
@@ -30,7 +32,7 @@ def upsert(
     definition: Path,
     project_id: str,
 ) -> str:
-    body_json = Template(definition.read_text()).substitute(
+    body_json = Template(definition.read_text(encoding="utf-8")).substitute(
         GOOGLE_CLOUD_PROJECT=project_id,
         AGENT_ANALYTICS_TABLE=os.environ.get("AGENT_ANALYTICS_TABLE", "agent_events"),
         **{
@@ -60,16 +62,37 @@ def upsert(
 
 def resolve_definitions(names: list[str]) -> list[Path]:
     if not names:
-        names = [path.name for path in sorted(DEFINITIONS_DIR.glob("*.json"))]
-    definitions = []
-    for name in names:
-        directory = DEFINITIONS_DIR
-        if Path(name).parent == Path("operations"):
-            directory = DEFINITIONS_DIR / "operations"
-        path = directory / f"{Path(name).stem}.json"
-        if path.name.startswith(("credentials", "service-account", ".")) or path.is_symlink() or not path.is_file():
-            logger.error("定義ファイルが見つかりません: %s", path)
+        default_dir = DEFINITIONS_DIR / DEFAULT_GROUP
+        if default_dir.is_symlink() or not default_dir.is_dir():
+            logger.error("定義ディレクトリが不正です: %s", default_dir)
             sys.exit(1)
+        names = [f"{DEFAULT_GROUP}/{path.name}" for path in sorted(default_dir.glob("*.json"))]
+    definitions = []
+    seen_ids = set()
+    allowed = " または ".join(f"{group}/<name>" for group in GROUPS)
+    for name in names:
+        parsed = Path(name)
+        group = parsed.parent.as_posix()
+        directory = DEFINITIONS_DIR / group
+        path = directory / f"{parsed.stem}.json"
+        if (
+            group not in GROUPS
+            or name != f"{group}/{parsed.name}"
+            or parsed.suffix not in ("", ".json")
+            or path.name.lower().startswith(("credentials", "service-account", "."))
+            or directory.is_symlink()
+            or not directory.is_dir()
+            or path.is_symlink()
+            or not path.is_file()
+            or path.name not in {entry.name for entry in directory.iterdir()}
+        ):
+            logger.error("定義ファイルが見つかりません（%s を指定）: %s", allowed, name)
+            sys.exit(1)
+        identifier = agent_id(path)
+        if identifier in seen_ids:
+            logger.error("Data Agent ID が重複しています: %s (%s)", identifier, name)
+            sys.exit(1)
+        seen_ids.add(identifier)
         definitions.append(path)
     return definitions
 
@@ -83,7 +106,7 @@ def main() -> None:
 
     definitions = resolve_definitions(sys.argv[1:])
     if not definitions:
-        logger.error("定義ファイルがありません: %s", DEFINITIONS_DIR)
+        logger.error("定義ファイルがありません: %s", DEFINITIONS_DIR / DEFAULT_GROUP)
         sys.exit(1)
 
     client = geminidataanalytics.DataAgentServiceClient(credentials=credentials)

@@ -49,6 +49,7 @@ application_default_credentials.json
 /.agents/
 .codex/
 .cursor/
+.gemini/
 
 # Editor / local tooling
 .vscode/
