@@ -18,21 +18,18 @@ from google.genai import types
 from google.oauth2.credentials import Credentials as UserCredentials
 from pydantic import Field
 
-from ..context_set import build_context_reader
 from ..guards import block_destructive_sql_intent, build_analysis_result_guard, build_data_agent_guard
 from ..plugins.model_armor import text_response
 from ..prompts import DATA_ANALYST_DESCRIPTION, DATA_ANALYST_SYSTEM_PROMPT, UNAVAILABLE
-from ..registry_endpoints import registry_endpoints
-from ..registry_skills import registry_skills
+from ..registry import registry_endpoints, registry_skills
+from ..tools import build_context_reader
 
 SKILL_TOOLS = ["list_skills", "load_skill", "load_skill_resource"]
 ANALYTICS_TOOL_NAMES = frozenset({"transfer_to_agent", *SKILL_TOOLS, "load_context_set", "ask_data_agent"})
 
-# Gemini は動的共有クォータで運用されており 429 が一時的に返る。
-# コンソールから上限を引き上げられないため指数バックオフで吸収する
-RETRY_OPTIONS = types.HttpRetryOptions(
-    attempts=5, initial_delay=2, max_delay=60, exp_base=2, http_status_codes=[429, 503]
-)
+# Gemini は動的共有クォータで運用されており一時エラーが返ることがある。
+# 対象ステータスは google-genai 既定（408, 429, 5xx）に任せ指数バックオフで吸収する
+RETRY_OPTIONS = types.HttpRetryOptions(attempts=5, initial_delay=2, max_delay=60, exp_base=2)
 
 # Gemini 組み込みのコンテンツフィルタを既定任せにせず明示する
 SAFETY_SETTINGS = [

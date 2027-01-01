@@ -11,8 +11,8 @@ from google.auth.exceptions import GoogleAuthError
 from google.auth.transport.requests import AuthorizedSession
 from requests import RequestException
 
-from .prompts import UNAVAILABLE
-from .registry_endpoints import catalog_request
+from ..prompts import UNAVAILABLE
+from ..registry import catalog_request
 
 logger = logging.getLogger(__name__)
 

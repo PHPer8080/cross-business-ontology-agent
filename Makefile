@@ -49,9 +49,11 @@ ifneq ($(strip $(EVAL_STORAGE_URI)),)
 eval: export ADK_EVAL_STORAGE_URI := $(EVAL_STORAGE_URI)
 endif
 EVAL_SETS ?= single safety quality conversation
+EVAL_PARALLELISM ?= 2
+EVAL_CAFFEINATE ?= 1
 # safety は従来どおり両方の異常系を選ぶ。採点指標はセットごとに分ける。
 override EVAL_SETS := $(patsubst safety,abnormal_pii abnormal_injection,$(EVAL_SETS))
-export EVAL_SETS
+export EVAL_SETS EVAL_PARALLELISM EVAL_CAFFEINATE
 eval: SHELL := /bin/bash
 eval: $(foreach name,$(EVAL_SETS),eval/evalsets/$(name).json eval/configs/$(name).json)
 eval:  ## 回答を評価 (既定は 5 セット・16 シナリオを各 1 回、延べ 70 判定)
@@ -61,13 +63,18 @@ endif
 	@# ADK は件数を詳細より先に出すため、ケース別の判定を表示してから件数を出す。
 	@set -ef -o pipefail; trap 'exit 130' INT; trap 'exit 143' TERM; \
 	: "$${EVAL_SETS:?評価セットを指定してください}"; \
+	case "$$EVAL_PARALLELISM" in ''|0*|*[!0-9]*) echo "EVAL_PARALLELISM は 1 以上の整数を指定してください" >&2; exit 1;; esac; \
 	case "$$ADK_EVAL_STORAGE_URI" in gs://*/*) echo "gs:// にはバケット名のみ指定してください" >&2; exit 1;; esac; \
 	case "$$EVAL_SETS" in *[!a-zA-Z0-9_\ -]*) echo "評価セット名が不正です" >&2; exit 1;; esac; \
+	caffeinate=(); \
+	if [ "$$EVAL_CAFFEINATE" != 0 ] && [ "$$(uname -s)" = Darwin ] && command -v caffeinate >/dev/null 2>&1; then \
+		caffeinate=(caffeinate -i); \
+	fi; \
 	status=0; \
 	for name in $$EVAL_SETS; do \
 		echo "--- $$name ---"; \
-		$(ADK) eval src/cross_business_ontology_agent "eval/evalsets/$$name.json" \
-		  --config_file_path eval/configs/$$name.json --num_runs 1 --log_level WARNING --print_detailed_results \
+		$${caffeinate[@]+"$${caffeinate[@]}"} $(ADK) eval src/cross_business_ontology_agent "eval/evalsets/$$name.json" \
+		  --config_file_path eval/configs/$$name.json --num_runs 1 --parallelism "$$EVAL_PARALLELISM" --log_level WARNING --print_detailed_results \
 		  | awk -v name="$$name" '\
 		    /^  Tests passed: [0-9]+$$/ && !passed { passed=substr($$0, 3) } \
 		    /^  Tests failed: [0-9]+$$/ && !failed { failed=substr($$0, 3) } \

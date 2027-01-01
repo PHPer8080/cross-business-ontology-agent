@@ -44,6 +44,10 @@
 ## 実行オプション
 
 - **セット指定**: `make eval EVAL_SETS=quality`、`make eval EVAL_SETS=safety`（異常系 2 セット）
+- **並列度**: `EVAL_PARALLELISM`（既定 `2`、`make eval EVAL_PARALLELISM=1` 等で変更可。
+  Phase 0〜2 の比較では同一値に固定）
+- **スリープ抑止（macOS）**: `caffeinate -i` を自動適用します
+  （`EVAL_CAFFEINATE=0` で無効化可。蓋閉じ・手動スリープは対象外）
 - **保存先**: `src/cross_business_ontology_agent/.adk/eval_history/`
   （`EVAL_STORAGE_URI=gs://<bucket>` で直接保存可。GCS 保存は分析用 SA 偽装の
   ADC が事前必須で、ユーザー ADC では起動前に停止します）

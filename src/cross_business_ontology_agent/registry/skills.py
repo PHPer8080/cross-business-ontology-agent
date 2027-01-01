@@ -11,7 +11,7 @@ from google.auth.transport.requests import AuthorizedSession
 
 from agent_registry.settings import skill_settings
 
-from .registry_endpoints import read_json
+from .endpoints import read_json
 
 
 def parse_skill(name: str, archive: bytes) -> Skill:
