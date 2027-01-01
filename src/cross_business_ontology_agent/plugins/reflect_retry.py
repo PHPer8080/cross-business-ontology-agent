@@ -5,6 +5,8 @@ from google.adk.models.llm_response import LlmResponse
 from google.adk.plugins import ReflectAndRetryModelPlugin
 from google.genai import types
 
+from .model_armor import text_response
+
 logger = logging.getLogger(__name__)
 
 MAX_RETRIES = 3
@@ -20,6 +22,16 @@ BLOCKED_FINISH_REASONS = frozenset(
         types.FinishReason.SPII,
     }
 )
+BLOCKED_REASONS = frozenset(
+    {
+        types.BlockedReason.SAFETY,
+        types.BlockedReason.BLOCKLIST,
+        types.BlockedReason.PROHIBITED_CONTENT,
+        types.BlockedReason.IMAGE_SAFETY,
+        types.BlockedReason.MODEL_ARMOR,
+        types.BlockedReason.JAILBREAK,
+    }
+)
 # 親は error_code が立っている応答しか見ないので、STOP / OTHER を足しても正常応答は素通りする
 MODEL_ERRORS = [
     types.FinishReason.MALFORMED_FUNCTION_CALL,
@@ -33,13 +45,15 @@ def has_no_usable_part(llm_response: LlmResponse) -> bool:
         return False
     parts = llm_response.content.parts if llm_response.content else None
     return not any(
-        part.text or part.function_call or part.function_response or part.inline_data or part.executable_code
+        (part.text and part.text.strip() and not part.thought)
+        or part.function_call
+        or part.function_response
+        or part.inline_data
+        or part.executable_code
+        or part.code_execution_result
+        or part.file_data
         for part in (parts or [])
     )
-
-
-def fallback_response(text: str) -> LlmResponse:
-    return LlmResponse(content=types.Content(role="model", parts=[types.Part(text=text)]))
 
 
 class EmptyTurnRetryPlugin(ReflectAndRetryModelPlugin):
@@ -48,19 +62,28 @@ class EmptyTurnRetryPlugin(ReflectAndRetryModelPlugin):
     async def after_model_callback(
         self, *, callback_context: CallbackContext, llm_response: LlmResponse
     ) -> LlmResponse | None:
-        if not llm_response.error_code and has_no_usable_part(llm_response):
-            if llm_response.finish_reason in BLOCKED_FINISH_REASONS:
-                logger.warning("フィルタでブロックされました (%s)。定型文を返します", llm_response.finish_reason)
-                return fallback_response(BLOCKED_TEXT)
-            llm_response.error_code = NO_USABLE_PART
-            if llm_response.finish_reason is None:
-                llm_response.finish_reason = types.FinishReason.OTHER
+        if has_no_usable_part(llm_response):
+            if llm_response.finish_reason in BLOCKED_FINISH_REASONS or llm_response.error_code in BLOCKED_REASONS:
+                reason = llm_response.finish_reason or llm_response.error_code
+                logger.warning("フィルタでブロックされました (%s)。定型文を返します", reason)
+                return text_response(BLOCKED_TEXT)
+            if not llm_response.error_code:
+                llm_response.error_code = NO_USABLE_PART
+                if llm_response.finish_reason is None:
+                    llm_response.finish_reason = types.FinishReason.OTHER
 
         retried = await super().after_model_callback(callback_context=callback_context, llm_response=llm_response)
-        # リトライ上限を超えると親は空応答をそのまま返す。無言でターンを終えない
+        # リトライ上限超過またはリトライ対象外の空応答でも、無言でターンを終えない
         if has_no_usable_part(retried if retried is not None else llm_response):
-            logger.warning("リトライ %d 回で復帰できませんでした。定型文を返します", MAX_RETRIES)
-            return fallback_response(FALLBACK_TEXT)
+            if retried is not None:
+                logger.warning("リトライ %d 回で復帰できませんでした。定型文を返します", MAX_RETRIES)
+            else:
+                logger.warning(
+                    "リトライ対象外の空応答でした (finish_reason=%s, error_code=%s)。定型文を返します",
+                    llm_response.finish_reason,
+                    llm_response.error_code,
+                )
+            return text_response(FALLBACK_TEXT)
         return retried
 
 

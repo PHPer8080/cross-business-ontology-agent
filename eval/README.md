@@ -76,4 +76,8 @@ uv run --locked python eval/audit.py --project "$GOOGLE_CLOUD_PROJECT" --strict
 - **LLM 採点**: 各指標の採点対象ごとに 1 サンプル。異常系はコード判定のみ。
 - **欠測扱い**: 必須指標の欠測は `NOT_EVALUATED`（PASS ではない）。
 - **対話採点の認証**: Vertex AI 評価サービスの 2 指標は端末の ADC も使うため、実行ユーザーにも利用権限が必要。
+- **明示コンテキストキャッシュ無効**: ADK の `ContextCacheConfig` を有効にすると
+  評価時に `system_instruction` が `None` に書き換わり評価が組み立てられません
+  （`google/adk/models/gemini_context_cache_manager.py`）。Web でも分析用 SA の
+  明示キャッシュ作成が 403 になるため、`app` には設定しません。
 - **別確認**: 対話の全段階数値照合と Cloud Logging（`modelarmor.googleapis.com/sanitize_operations`）の実行証跡は別工程で確認。

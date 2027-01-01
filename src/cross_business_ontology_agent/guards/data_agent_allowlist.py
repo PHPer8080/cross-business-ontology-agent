@@ -34,15 +34,6 @@ class MissingPrerequisite(ToolRejected):
     pass
 
 
-def next_data_tool(context: ToolContext) -> str | None:
-    if context.state.get("temp:analysis_skill") != context.invocation_id:
-        return None
-    loaded = context.state.get("temp:context_set")
-    if not loaded or loaded[0] != context.invocation_id:
-        return "load_context_set"
-    return "ask_data_agent" if loaded[2] else None
-
-
 # 地域別集計と区別し、識別子を照合キーに指定した依頼を送信前に止める。
 IDENTIFIER = r"(?:電話番号|氏名|同姓同名|住所|事業別id|ローカルid|(?<!共通)会員id|顧客id|phone|address|full_name)"
 IDENTITY_MATCH = re.compile(
@@ -71,19 +62,31 @@ def build_data_agent_guard(targets: dict[str, tuple[str, ...]]):
         if context and context[0] == tool_context.invocation_id and context[1] != name:
             return MissingPrerequisite(next_step="このターンでは最初に選んだ Data Agent だけを使ってください。")
         if tool.name == "load_context_set":
-            return None if set(args) == {"data_agent_name"} else ToolRejected(error=UNAVAILABLE)
-        if next_data_tool(tool_context) != "ask_data_agent":
+            if set(args) != {"data_agent_name"}:
+                return ToolRejected(error=UNAVAILABLE)
+            # await を挟む本体実行前に同期パスで宛先を予約し、並列の異宛先呼び出しを防ぐ。
+            if not context or context[0] != tool_context.invocation_id:
+                tool_context.state["temp:context_set"] = (tool_context.invocation_id, name, None)
+            return None
+        if not context or context[0] != tool_context.invocation_id or not context[2]:
             return MissingPrerequisite(
                 next_step="このターンで同じ宛先の load_context_set を実行してから ask_data_agent を呼んでください。"
             )
-        if set(args) != {"data_agent_name", "query"} or context[2] in args["query"] or "## 業務規則" in args["query"]:
+        query = args.get("query")
+        if (
+            set(args) != {"data_agent_name", "query"}
+            or not isinstance(query, str)
+            or not query.strip()
+            or context[2] in query
+            or "## 業務規則" in query
+        ):
             return ToolRejected(error="問いだけを指定してください。")
-        if len(targets[name]) > 1 and IDENTITY_MATCH.search(unicodedata.normalize("NFKC", args["query"]).lower()):
+        if len(targets[name]) > 1 and IDENTITY_MATCH.search(unicodedata.normalize("NFKC", query).lower()):
             return MissingPrerequisite(
                 next_step="事業間の人物同定には正式な対応関係だけを使い、なければ算出不能としてください。"
             )
         # モデルに本文を転記させず、照合済みの固定順を維持する。
-        args["query"] += "\n\n## 業務規則\n\n" + context[2]
+        args["query"] = query + "\n\n## 業務規則\n\n" + context[2]
         return None
 
     return restrict_data_agent

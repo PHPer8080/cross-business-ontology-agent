@@ -1,5 +1,6 @@
 import asyncio
 import json
+import logging
 import os
 import re
 from hashlib import sha256
@@ -13,14 +14,16 @@ from requests import RequestException
 from .prompts import UNAVAILABLE
 from .registry_endpoints import catalog_request
 
+logger = logging.getLogger(__name__)
+
 LOCATION = "us-central1"
 PAGES = ("agents", "documents", "documents/business-rules")
 OVERVIEW = "projects/dataplex-types/locations/global/aspectTypes/overview"
 
 
-def read_page(session: AuthorizedSession, url: str, hub: str, entry: str) -> str:
+def read_page(session: AuthorizedSession, hub: str, entry: str) -> str:
     arguments = dict(projectId=hub, location=LOCATION, entry=entry, view="CUSTOM", aspectTypes=[OVERVIEW])
-    result = catalog_request(session, url, hub, "tools/call", {"name": "lookup_entry", "arguments": arguments})
+    result = catalog_request(session, hub, "tools/call", {"name": "lookup_entry", "arguments": arguments})
     page = result["structuredContent"]["entry"]
     ((key, aspect),) = page["aspects"].items()
     # API はシステムアスペクトのプロジェクトを番号で返す。
@@ -40,7 +43,7 @@ def read_page(session: AuthorizedSession, url: str, hub: str, entry: str) -> str
     return body
 
 
-def build_context_reader(url: str, credentials: Credentials, targets: dict[str, tuple[str, ...]]) -> FunctionTool:
+def build_context_reader(credentials: Credentials, targets: dict[str, tuple[str, ...]]) -> FunctionTool:
     hub = os.environ["GOOGLE_CLOUD_PROJECT"]
     groups = {}
     for target in ("MOVING", "EC"):
@@ -59,7 +62,7 @@ def build_context_reader(url: str, credentials: Credentials, targets: dict[str, 
                 prefix = f"projects/{project}/locations/{LOCATION}/entryGroups/{group}/entries"
                 rows = []
                 for page in PAGES:
-                    text = read_page(session, url, hub, f"{prefix}/{page}")
+                    text = read_page(session, hub, f"{prefix}/{page}")
                     rows.append([group, page, sha256(text.encode()).hexdigest()])
                     bodies.append(text)
                 if sha256(json.dumps(rows, separators=(",", ":")).encode()).hexdigest() != digest:
@@ -70,12 +73,25 @@ def build_context_reader(url: str, credentials: Credentials, targets: dict[str, 
         if data_agent_name not in targets:
             return {"error": UNAVAILABLE}
         # 並列呼び出しでも取得開始時点で宛先を固定し、検証完了まで照会を許可しない。
-        tool_context.state["temp:context_set"] = (tool_context.invocation_id, data_agent_name, None)
+        pending = (tool_context.invocation_id, data_agent_name, None)
+        current = tool_context.state.get("temp:context_set")
+        if current and current[0] == tool_context.invocation_id and current[1] != data_agent_name:
+            return {"error": UNAVAILABLE}
+        if not current or current[0] != tool_context.invocation_id:
+            tool_context.state["temp:context_set"] = pending
         try:
             body = await asyncio.to_thread(fetch, data_agent_name)
-        except (GoogleAuthError, RequestException, KeyError, IndexError, ValueError, TypeError, AttributeError):
+        except (GoogleAuthError, RequestException, KeyError, IndexError, ValueError, TypeError, AttributeError) as exc:
+            reason = str(exc) if type(exc) is ValueError else type(exc).__name__
+            logger.error("Context Set の取得または照合に失敗しました (%s)", reason)
             return {"error": UNAVAILABLE}
-        tool_context.state["temp:context_set"] = (tool_context.invocation_id, data_agent_name, body)
-        return {"context": body}
+        # 失敗リセット後や別宛先への切替後に古い成功結果で上書きしない。
+        latest = tool_context.state.get("temp:context_set")
+        if latest == pending:
+            tool_context.state["temp:context_set"] = (tool_context.invocation_id, data_agent_name, body)
+            return {"context": body}
+        if latest and latest[0] == tool_context.invocation_id and latest[1] == data_agent_name and latest[2]:
+            return {"context": latest[2]}
+        return {"error": UNAVAILABLE}
 
     return FunctionTool(func=load_context_set)
