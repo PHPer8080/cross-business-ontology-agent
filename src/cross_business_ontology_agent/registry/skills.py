@@ -11,6 +11,8 @@ from google.auth.transport.requests import AuthorizedSession
 
 from agent_registry.settings import skill_settings
 
+from .endpoints import read_json
+
 
 def parse_skill(name: str, archive: bytes) -> Skill:
     with ZipFile(BytesIO(archive)) as bundle:
@@ -24,7 +26,13 @@ def parse_skill(name: str, archive: bytes) -> Skill:
             if not re.fullmatch(r"references/[\w.-]+\.md", path):
                 raise ValueError("許可されていない Skill ファイルです。")
             references[path.removeprefix("references/")] = bundle.read(path).decode()
-        skill = load_skill_from_markdown(bundle.read("SKILL.md").decode(), resources=Resources(references=references))
+        try:
+            skill = load_skill_from_markdown(
+                bundle.read("SKILL.md").decode(), resources=Resources(references=references)
+            )
+        except ValueError:
+            # 外部ライブラリの YAML 解析エラーに本文断片が混ざる可能性があるため固定文言にする。
+            raise ValueError("Skill の形式が不正です。") from None
     if skill.name != name or not skill.instructions.strip():
         raise ValueError("Skill の名前または本文が不正です。")
     return skill
@@ -45,13 +53,10 @@ def registry_skills(credentials: Credentials) -> list[Skill]:
         revision = f"{parent}/private-{name}/revisions/{pins[name]}"
         url = f"https://agentregistry.googleapis.com/v1/{revision}"
         with AuthorizedSession(credentials) as session:
-            response = session.get(url, timeout=20, allow_redirects=False)
-            response.raise_for_status()
-            info = response.json()
+            info = read_json(session.get(url, timeout=20, allow_redirects=False))
             scan = info["scanResult"]
             if (
-                response.status_code != 200
-                or info["name"] != revision
+                info["name"] != revision
                 or info["state"] != "ACTIVE"
                 or scan["scanState"] != "SUCCEEDED"
                 or scan.get("findings")
@@ -61,7 +66,7 @@ def registry_skills(credentials: Credentials) -> list[Skill]:
             # メディア取得は Registry がダウンロード先にリダイレクトする。
             archive = session.get(url, params={"alt": "media"}, timeout=20)
             archive.raise_for_status()
-            if sha256(archive.content).hexdigest() != hashes[name]:
+            if archive.status_code != 200 or sha256(archive.content).hexdigest() != hashes[name]:
                 raise ValueError("Skill の内容が一致しません。")
             return parse_skill(name, archive.content)
 

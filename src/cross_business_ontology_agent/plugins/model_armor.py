@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import os
 
@@ -32,20 +33,11 @@ def visible_text(content: types.Content | None) -> str:
 
 
 class ModelArmorPlugin(BasePlugin):
-    def __init__(
-        self,
-        *,
-        credentials: Credentials,
-        template_id: str,
-        project_id: str | None = None,
-        location: str | None = None,
-        fail_closed: bool = True,
-        name: str = "model_armor",
-    ) -> None:
-        super().__init__(name=name)
-        project_id = project_id or os.environ["GOOGLE_CLOUD_PROJECT"]
-        location = location or os.environ.get("MODEL_ARMOR_LOCATION", DEFAULT_LOCATION)
-        self.session = AuthorizedSession(credentials)
+    def __init__(self, *, credentials: Credentials, template_id: str, fail_closed: bool = True) -> None:
+        super().__init__(name="model_armor")
+        project_id = os.environ["GOOGLE_CLOUD_PROJECT"]
+        location = os.environ.get("MODEL_ARMOR_LOCATION", DEFAULT_LOCATION)
+        self.credentials = credentials
         self.fail_closed = fail_closed
         self.url = (
             f"https://modelarmor.{location}.rep.googleapis.com/v1"
@@ -54,8 +46,16 @@ class ModelArmorPlugin(BasePlugin):
 
     def check(self, method: str, key: str, text: str) -> LlmResponse | None:
         try:
-            response = self.session.post(f"{self.url}:{method}", json={key: {"text": text}}, timeout=TIMEOUT_SECONDS)
+            with AuthorizedSession(self.credentials) as session:
+                response = session.post(
+                    f"{self.url}:{method}",
+                    json={key: {"text": text}},
+                    timeout=TIMEOUT_SECONDS,
+                    allow_redirects=False,
+                )
             response.raise_for_status()
+            if response.status_code != 200:
+                raise ValueError("Model Armor の応答が不正です")
             result = response.json()["sanitizationResult"]
             # SDP は他のフィルタと判定の階層が異なるため、総合判定を使う。
             if result["filterMatchState"] == "MATCH_FOUND":
@@ -77,7 +77,7 @@ class ModelArmorPlugin(BasePlugin):
         self, *, callback_context: CallbackContext, llm_request: LlmRequest
     ) -> LlmResponse | None:
         text = visible_text(callback_context.user_content)
-        return self.check("sanitizeUserPrompt", "userPromptData", text) if text else None
+        return await asyncio.to_thread(self.check, "sanitizeUserPrompt", "userPromptData", text) if text else None
 
     async def after_model_callback(
         self, *, callback_context: CallbackContext, llm_response: LlmResponse
@@ -85,7 +85,7 @@ class ModelArmorPlugin(BasePlugin):
         if llm_response.partial:
             return None
         text = visible_text(llm_response.content)
-        return self.check("sanitizeModelResponse", "modelResponseData", text) if text else None
+        return await asyncio.to_thread(self.check, "sanitizeModelResponse", "modelResponseData", text) if text else None
 
 
 def build_model_armor_plugin(credentials: Credentials) -> ModelArmorPlugin | None:

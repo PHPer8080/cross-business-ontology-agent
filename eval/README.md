@@ -44,6 +44,10 @@
 ## 実行オプション
 
 - **セット指定**: `make eval EVAL_SETS=quality`、`make eval EVAL_SETS=safety`（異常系 2 セット）
+- **並列度**: `EVAL_PARALLELISM`（既定 `2`、`make eval EVAL_PARALLELISM=1` 等で変更可。
+  Phase 0〜2 の比較では同一値に固定）
+- **スリープ抑止（macOS）**: `caffeinate -i` を自動適用します
+  （`EVAL_CAFFEINATE=0` で無効化可。蓋閉じ・手動スリープは対象外）
 - **保存先**: `src/cross_business_ontology_agent/.adk/eval_history/`
   （`EVAL_STORAGE_URI=gs://<bucket>` で直接保存可。GCS 保存は分析用 SA 偽装の
   ADC が事前必須で、ユーザー ADC では起動前に停止します）
@@ -76,4 +80,8 @@ uv run --locked python eval/audit.py --project "$GOOGLE_CLOUD_PROJECT" --strict
 - **LLM 採点**: 各指標の採点対象ごとに 1 サンプル。異常系はコード判定のみ。
 - **欠測扱い**: 必須指標の欠測は `NOT_EVALUATED`（PASS ではない）。
 - **対話採点の認証**: Vertex AI 評価サービスの 2 指標は端末の ADC も使うため、実行ユーザーにも利用権限が必要。
+- **明示コンテキストキャッシュ無効**: ADK の `ContextCacheConfig` を有効にすると
+  評価時に `system_instruction` が `None` に書き換わり評価が組み立てられません
+  （`google/adk/models/gemini_context_cache_manager.py`）。Web でも分析用 SA の
+  明示キャッシュ作成が 403 になるため、`app` には設定しません。
 - **別確認**: 対話の全段階数値照合と Cloud Logging（`modelarmor.googleapis.com/sanitize_operations`）の実行証跡は別工程で確認。

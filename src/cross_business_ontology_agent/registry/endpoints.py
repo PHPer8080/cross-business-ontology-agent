@@ -8,7 +8,7 @@ from google.auth.transport.requests import AuthorizedSession
 
 from data_agents.deploy import LOCATION
 
-from .guards.data_agent_allowlist import AGENT_DEFINITIONS, AGENT_SUMMARIES
+from ..guards.data_agent_allowlist import AGENT_DEFINITIONS, AGENT_SUMMARIES
 
 REGISTRY = "https://agentregistry.googleapis.com/v1"
 DATA_ANALYTICS = "https://geminidataanalytics.googleapis.com/v1"
@@ -33,11 +33,9 @@ def check_lookup(tools: list[dict]) -> None:
         raise ValueError("読み取り専用の lookup_entry を確認できません。")
 
 
-def catalog_request(session: AuthorizedSession, url: str, hub: str, method: str, params: dict) -> dict:
-    if url != CATALOG_MCP:
-        raise ValueError("Knowledge Catalog MCP の接続先が不正です。")
+def catalog_request(session: AuthorizedSession, hub: str, method: str, params: dict) -> dict:
     response = session.post(
-        url,
+        CATALOG_MCP,
         headers={"x-goog-user-project": hub, "Accept": "application/json, text/event-stream"},
         json={"jsonrpc": "2.0", "id": 1, "method": method, "params": params},
         timeout=20,
@@ -49,7 +47,7 @@ def catalog_request(session: AuthorizedSession, url: str, hub: str, method: str,
     return body["result"]
 
 
-def catalog_endpoint(session: AuthorizedSession, hub: str, parent: str) -> str:
+def catalog_endpoint(session: AuthorizedSession, hub: str, parent: str) -> None:
     project = get_json(session, f"https://cloudresourcemanager.googleapis.com/v3/projects/{hub}")
     if project["projectId"] != hub or not re.fullmatch(r"projects/[0-9]+", project["name"]):
         raise ValueError("ハブのプロジェクト番号を確認できません。")
@@ -71,7 +69,7 @@ def catalog_endpoint(session: AuthorizedSession, hub: str, parent: str) -> str:
     tools, cursors = [], set()
     params = {}
     while True:
-        result = catalog_request(session, CATALOG_MCP, hub, "tools/list", params)
+        result = catalog_request(session, hub, "tools/list", params)
         tools.extend(result["tools"])
         cursor = result.get("nextCursor")
         if cursor is None or cursor == "":
@@ -81,10 +79,9 @@ def catalog_endpoint(session: AuthorizedSession, hub: str, parent: str) -> str:
         cursors.add(cursor)
         params = {"cursor": cursor}
     check_lookup(tools)
-    return interface["url"]
 
 
-def registry_endpoints(credentials: Credentials) -> tuple[dict[str, str], str, dict[str, tuple[str, ...]]]:
+def registry_endpoints(credentials: Credentials) -> tuple[dict[str, str], dict[str, tuple[str, ...]]]:
     hub = os.environ["GOOGLE_CLOUD_PROJECT"]
     spokes = {key: os.environ[key] for key in ("EC_PROJECT_ID", "MOVING_PROJECT_ID")}
     projects = {hub, *spokes.values()}
@@ -107,9 +104,13 @@ def registry_endpoints(credentials: Credentials) -> tuple[dict[str, str], str, d
             definition = json.loads(Template(body).substitute(spokes))
             published = data["dataAnalyticsAgent"]["publishedContext"]
             expected = definition["dataAnalyticsAgent"]["publishedContext"]
+            published_options = published.get("options")
+            expected_options = expected.get("options")
+            if not isinstance(published_options, dict) or not isinstance(expected_options, dict):
+                raise ValueError("Data Agent の公開設定が定義と一致しません。")
             # 未指定の model も API は既定値を補って返す。
-            if "model" in published["options"]:
-                expected["options"].setdefault("model", "MODEL_UNSPECIFIED")
+            if "model" in published_options:
+                expected_options.setdefault("model", "MODEL_UNSPECIFIED")
             if data["name"] != name or published != expected:
                 raise ValueError("Data Agent の公開設定が定義と一致しません。")
             bq = published["datasourceReferences"]["bq"]
@@ -119,4 +120,5 @@ def registry_endpoints(credentials: Credentials) -> tuple[dict[str, str], str, d
                 raise ValueError("Data Agent の参照事業が不正です。")
             agents[name] = AGENT_SUMMARIES[identifier]
             targets[name] = tuple(t for t in ("MOVING", "EC") if spokes[f"{t}_PROJECT_ID"] in tables)
-        return agents, catalog_endpoint(session, hub, parent), targets
+        catalog_endpoint(session, hub, parent)
+        return agents, targets
