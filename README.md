@@ -25,9 +25,10 @@
 
 ## セットアップ手順
 
-### 1. 環境・プロジェクト準備
+### 1. 環境・プロジェクト準備と Terraform 基盤構築
 
-前提: Python 3.12 / `uv` / GNU Make / `gcloud` / `bq` / Node.js 22.12+ / `npm`
+前提: Python 3.12 / `uv` / GNU Make / Terraform (`>= 1.14`) /
+`gcloud` / `bq` / Node.js 22.12+ / `npm`
 
 ```bash
 uv sync --locked --python 3.12
@@ -44,14 +45,99 @@ export MOVING_PROJECT_ID="<引越しID>"
 export EC_PROJECT_ID="<家電ECID>"
 ```
 
+Terraform（`terraform/{hub,spoke_moving,spoke_ec}/`）で以下を管理します
+（Terragrunt 不使用・GCS Remote State 3 分割）。
+
+- **`hub`**
+  - API 11 件
+  - 分析用 SA・偽装権限・プロジェクト IAM・条件付き `agentregistry.viewer`
+  - Model Armor テンプレート
+  - Agent Registry Service 3 件
+  - Data Agent IAM 3 件
+  - 行動ログ Dataset（＋任意で `agent_events` 表 IAM）
+- **`spoke_moving` / `spoke_ec`**
+  - API 3 件
+  - BigQuery Dataset / 全表 IAM
+  - Dataplex 用語集・Context Set Entry Group IAM
+
 有効化する API:
 
 <!-- markdownlint-disable MD013 -->
 | プロジェクト | API |
 |---|---|
-| 引越し・家電 EC | BigQuery, Dataplex |
-| ハブ | BigQuery, Vertex AI, Gemini Data Analytics, Agent Registry, Dataplex, Model Armor, Cloud Resource Manager, IAM, IAM Service Account Credentials |
+| ハブ | BigQuery, Vertex AI, Gemini Data Analytics, Agent Registry, Dataplex, Model Armor, Cloud Resource Manager, IAM, IAM Service Account Credentials, Service Usage, Cloud Storage |
+| 引越し・家電 EC | BigQuery, Dataplex, Service Usage |
 <!-- markdownlint-enable MD013 -->
+
+1. 新規プロジェクトでは、Terraform と GCS バケット作成の前に前提 API を有効化します。
+
+   ```bash
+   gcloud services enable serviceusage.googleapis.com storage.googleapis.com \
+     --project="${GOOGLE_CLOUD_PROJECT}"
+   gcloud services enable serviceusage.googleapis.com \
+     --project="${MOVING_PROJECT_ID}"
+   gcloud services enable serviceusage.googleapis.com \
+     --project="${EC_PROJECT_ID}"
+   ```
+
+2. ハブに Terraform State 用の GCS バケットを作成します
+   （初回のみ手動作成、配備者専用。分析用 SA には権限を付与しません）。
+
+   ```bash
+   cat <<'JSON' > /tmp/tf-state-encryption.json
+   {
+     "gmekEnforcement": {"restrictionMode": "NotRestricted"},
+     "cmekEnforcement": {"restrictionMode": "NotRestricted"},
+     "csekEnforcement": {"restrictionMode": "FullyRestricted"}
+   }
+   JSON
+   gcloud storage buckets create "gs://tf-state-${GOOGLE_CLOUD_PROJECT}" \
+     --project="${GOOGLE_CLOUD_PROJECT}" \
+     --location=us-central1 \
+     --default-storage-class=STANDARD \
+     --uniform-bucket-level-access \
+     --public-access-prevention \
+     --soft-delete-duration=7d \
+     --encryption-enforcement-file=/tmp/tf-state-encryption.json
+   gcloud storage buckets update "gs://tf-state-${GOOGLE_CLOUD_PROJECT}" \
+     --project="${GOOGLE_CLOUD_PROJECT}" \
+     --versioning
+   rm -f /tmp/tf-state-encryption.json
+   ```
+
+3. `.gitignore` 対象のローカル設定ファイルを作成し、backend を初期化します。
+   `terraform/hub/terraform.tfvars` では `analyst_impersonators` に自分のアカウントを指定し、
+   新規構築の初回は `enable_analytics_log_table_iam = false` にします。
+
+   ```bash
+   cp terraform/backend.hcl.example terraform/backend.hcl
+   cp terraform/hub/terraform.tfvars.example terraform/hub/terraform.tfvars
+   # それぞれ bucket 名と analyst_impersonators を編集してから実行
+   make tf-init
+   ```
+
+4. 新規構築の初回のみ、外部スクリプト配備より先に基盤リソースを適用します
+   （`import` 不要。`-target` は追加のみ）。
+
+   ```bash
+   terraform -chdir=terraform/hub apply \
+     -var="hub_project_id=${GOOGLE_CLOUD_PROJECT}" \
+     -target=module.project_apis \
+     -target=google_service_account.analyst \
+     -target=google_service_account_iam_member.analyst_token_creator \
+     -target=google_project_iam_member.analyst_project_roles \
+     -target=google_project_iam_member.analyst_agent_registry_viewer \
+     -target=google_model_armor_template.main \
+     -target=google_bigquery_dataset.analytics_logs
+   terraform -chdir=terraform/spoke_moving apply \
+     -var="hub_project_id=${GOOGLE_CLOUD_PROJECT}" \
+     -var="moving_project_id=${MOVING_PROJECT_ID}" \
+     -target=module.project_apis
+   terraform -chdir=terraform/spoke_ec apply \
+     -var="hub_project_id=${GOOGLE_CLOUD_PROJECT}" \
+     -var="ec_project_id=${EC_PROJECT_ID}" \
+     -target=module.project_apis
+   ```
 
 ### 2. BigQuery テーブル作成・合成データ投入
 
@@ -133,56 +219,67 @@ make deploy-analysis-skill SKILL_REVISIONS=
 make deploy-analysis-skill
 ```
 
-### 5. Data Agent・Model Armor 配備と Registry 手動登録
+Skill 4 件への個別 `roles/agentregistry.viewer` は Terraform Provider に
+専用 IAM リソースがないため管理外です。登録後、分析用 SA に対して対象 Skill 4 件
+（`private-<Skill名>`）へ個別に `roles/agentregistry.viewer` を付与します。
+
+<!-- markdownlint-disable MD013 -->
+```bash
+for name in kurashi-works-analysis analysis-workflow metric-interpretation response-format; do
+  gcloud agent-registry skills add-iam-policy-binding "private-${name}" \
+    --project="${GOOGLE_CLOUD_PROJECT}" \
+    --location=global \
+    --member="serviceAccount:kurashi-works-analyst@${GOOGLE_CLOUD_PROJECT}.iam.gserviceaccount.com" \
+    --role="roles/agentregistry.viewer"
+done
+```
+<!-- markdownlint-enable MD013 -->
+
+### 5. Data Agent 配備
 
 ```bash
 make deploy-data-agent
-make deploy-model-armor MODEL_ARMOR_DEFINITIONS=kurashi-works-analysis
 ```
 
-`make deploy-data-agent` 後、ハブの `global` の Agent Registry に次の 3 件を手動登録します
-（`NO_SPEC` / `HTTP_JSON`、個別 URL を 1 件ずつ指定し、相互参照・重複なし・MCP `lookup_entry` を確認）。
+`data_agents/definitions/business/` の 3 件（`kurashi-works-moving`、`kurashi-works-ec`、
+`kurashi-works-analysis`）を作成・更新します。
 
-- `kurashi-works-moving`（引越し）
-- `kurashi-works-ec`（家電 EC）
-- `kurashi-works-analysis`（事業横断）
+### 6. Agent Registry Service 登録と分析用 IAM の適用（Terraform）
 
-<!-- markdownlint-disable MD013 -->
-```text
-https://geminidataanalytics.googleapis.com/v1/projects/<ハブID>/locations/global/dataAgents/<Data Agent ID>
-```
-<!-- markdownlint-enable MD013 -->
-
-### 6. 分析用サービスアカウントの権限設定
-
-ハブに分析用 SA を作成し、以下の最小権限を付与します（対象外のリソースには付けません）。
+Data Agent 本体と各スポークのテーブル・用語集・Context Set が揃った状態で、`make tf-plan` と
+`make tf-apply` を実行します。Agent Registry Service 3 件の登録（`NO_SPEC` / `HTTP_JSON`）と、
+分析用 SA の IAM 一式が一括適用されます。
 
 ```bash
-gcloud iam service-accounts create kurashi-works-analyst --project="$GOOGLE_CLOUD_PROJECT"
+make tf-plan
+make tf-apply
 ```
 
 <!-- markdownlint-disable MD013 -->
-| 場所 | 対象リソース | ロール（`roles/` 以下） | 用途 |
+| 場所 | 対象リソース | ロール（`roles/` 以下） | 管理 |
 |---|---|---|---|
-| ハブ | プロジェクト | `bigquery.jobUser`, `serviceusage.serviceUsageConsumer` | クエリ実行・API 利用 |
-| ハブ | プロジェクト | `mcp.toolUser`, `aiplatform.expressUser` | MCP ツール・Gemini 推論 |
-| ハブ | プロジェクト | `modelarmor.user` | 入出力の安全検査 |
-| ハブ | プロジェクト（Skill / SkillRevision 除く条件付き） | `agentregistry.viewer` | Service・MCP サーバーの取得 |
-| ハブ | 対象 Skill 4 件（個別） | `agentregistry.viewer` | 分析 Skill の取得 |
-| ハブ | Data Agent 3 件 | `geminidataanalytics.dataAgentUser` | 分析依頼の送信 |
-| スポーク | Context Set Entry Group | `dataplex.contentUser` | 業務規則の取得 |
-| スポーク | 用語集 | `dataplex.catalogViewer` | 用語定義の参照 |
-| スポーク | データセット | `bigquery.metadataViewer` | テーブル定義の参照 |
-| スポーク | 引越し 10 表 / 家電 EC 9 表 | `bigquery.dataViewer` | 実データの参照（読取専用） |
+| ハブ | プロジェクト | `bigquery.jobUser`, `serviceusage.serviceUsageConsumer`, `mcp.toolUser`, `aiplatform.expressUser`, `modelarmor.user` | Terraform |
+| ハブ | プロジェクト（Skill / SkillRevision 除く条件付き） | `agentregistry.viewer` | Terraform |
+| ハブ | 対象 Skill 4 件（個別） | `agentregistry.viewer` | `gcloud`（手順 4） |
+| ハブ | Data Agent 3 件 | `geminidataanalytics.dataAgentUser` | Terraform |
+| ハブ | 行動ログ表 `agent_events`（任意） | `bigquery.dataEditor` | Terraform（下記） |
+| スポーク | Context Set Entry Group | `dataplex.contentUser` | Terraform |
+| スポーク | 用語集 | `dataplex.catalogViewer` | Terraform |
+| スポーク | データセット | `bigquery.metadataViewer` | Terraform |
+| スポーク | 引越し 10 表 / 家電 EC 9 表 | `bigquery.dataViewer` | Terraform |
 <!-- markdownlint-enable MD013 -->
 
-対象外の Data Agent やハブの会員表にアクセスできないことを確認します。
+行動ログ表 `agent_events` は ADK の初回実行時に作成されます。ログ記録を有効化する場合は、
+テーブル作成後に `terraform/hub/terraform.tfvars` で
+`enable_analytics_log_table_iam = true` に変更し、
+`make tf-plan TF_TARGETS=hub` / `make tf-apply TF_TARGETS=hub` を実行してください。
+
+対象外の Data Agent やハブの会員表・Terraform State バケットにアクセスできないことを確認します。
 
 ### 7. ローカル評価（`make eval`）
 
-評価を実行するユーザーに、`kurashi-works-analyst` 単体への
-`roles/iam.serviceAccountTokenCreator`（SA 偽装権限）を付与してから、
-手順 1 の 3 ID を設定したシェルで実行します。
+SA 偽装権限（`roles/iam.serviceAccountTokenCreator`）は手順 1 の `terraform/hub/terraform.tfvars`
+（`analyst_impersonators`）で付与済みです。手順 1 の 3 ID を設定したシェルで実行します。
 
 ```bash
 gcloud auth application-default login

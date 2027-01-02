@@ -57,3 +57,18 @@ application_default_credentials.json
 
 # 設計メモ（公開しない）
 docs/
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+tfplan
+tfdestroy
+*.tfvars
+!*.tfvars.example
+backend.hcl
+crash.log
+override.tf
+*_override.tf
+imports.local.tf
