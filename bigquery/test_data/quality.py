@@ -1,7 +1,7 @@
 import hashlib
 import json
 
-from bigquery.table.deploy import dataset_ddl, schema
+from bigquery.common import table_schemas
 
 from . import Generation, generate_all
 from .quality_ec import check_ec
@@ -42,10 +42,9 @@ def check_keys(table, rows):
 
 
 def check_tables(target, tables):
-    ddl = dataset_ddl(target).read_text(encoding="utf-8")
-    definitions = schema(ddl)
+    definitions = table_schemas(target)
     if definitions.keys() != tables.keys():
-        raise ValueError(f"{target} のテーブル一覧が DDL と不一致")
+        raise ValueError(f"{target} のテーブル一覧がスキーマ JSON と不一致")
     for table, fields in definitions.items():
         columns = list(fields)
         required = [key for key, field in fields.items() if field.required]

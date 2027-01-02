@@ -1,0 +1,26 @@
+[
+  {
+    "name": "member_sk",
+    "type": "INTEGER",
+    "mode": "REQUIRED",
+    "description": "世帯員を識別する代理キー。"
+  },
+  {
+    "name": "household_member_id",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "世帯員ID。転居後も同じ値を使う。"
+  },
+  {
+    "name": "member_name",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "世帯員の氏名。"
+  },
+  {
+    "name": "birth_year",
+    "type": "INTEGER",
+    "mode": "REQUIRED",
+    "description": "世帯員の出生年（西暦）。"
+  }
+]

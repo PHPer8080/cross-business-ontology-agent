@@ -1,0 +1,38 @@
+[
+  {
+    "name": "branch_sk",
+    "type": "INTEGER",
+    "mode": "REQUIRED",
+    "description": "支店の版を識別する代理キー。"
+  },
+  {
+    "name": "branch_code",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "支店コード。版をまたいで支店を識別する。"
+  },
+  {
+    "name": "branch_name",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "支店名。"
+  },
+  {
+    "name": "successor_branch_code",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "統合先の支店コード。dim_branch.branch_codeに対応し、NULLは統合先なし。"
+  },
+  {
+    "name": "valid_from",
+    "type": "TIMESTAMP",
+    "mode": "REQUIRED",
+    "description": "版の有効開始日時。この時点を含む。"
+  },
+  {
+    "name": "valid_to",
+    "type": "TIMESTAMP",
+    "mode": "NULLABLE",
+    "description": "版の有効終了日時。この時点を含まない。NULLは有効期限なし。"
+  }
+]

@@ -1,0 +1,2 @@
+# terraform/backend.hcl（.gitignore 対象）にコピーして GCS State バケット名を指定する。
+bucket = "tf-state-replace-with-hub-project-id"

@@ -1,0 +1,32 @@
+[
+  {
+    "name": "contract_id",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "契約番号。fact_contract.contract_idに対応する。作業完了した契約には最低1件の割当がある。"
+  },
+  {
+    "name": "worker_sk",
+    "type": "INTEGER",
+    "mode": "REQUIRED",
+    "description": "作業日時点の作業員。dim_worker.worker_skに対応する。"
+  },
+  {
+    "name": "work_date",
+    "type": "DATE",
+    "mode": "REQUIRED",
+    "description": "作業日。fact_contract.work_dateと一致し、dim_date.calendar_dateに対応する。"
+  },
+  {
+    "name": "service_branch_sk",
+    "type": "INTEGER",
+    "mode": "REQUIRED",
+    "description": "担当支店。fact_contract.service_branch_skと一致し、dim_branch.branch_skに対応する。"
+  },
+  {
+    "name": "home_branch_sk",
+    "type": "INTEGER",
+    "mode": "REQUIRED",
+    "description": "作業日時点の所属支店。dim_branch.branch_skに対応する。応援時は担当支店と異なる。"
+  }
+]

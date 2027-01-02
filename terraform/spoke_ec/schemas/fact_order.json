@@ -1,0 +1,62 @@
+[
+  {
+    "name": "order_id",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "注文ID。分納でも同じ値を使う。"
+  },
+  {
+    "name": "order_date",
+    "type": "DATE",
+    "mode": "REQUIRED",
+    "description": "注文日。注文日時の日本時間の日付。dim_date.calendar_dateに対応する。"
+  },
+  {
+    "name": "account_sk",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "注文日時点の顧客アカウント。dim_account.account_skに対応し、ゲスト購入はNULL。"
+  },
+  {
+    "name": "coupon_sk",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "利用クーポン。dim_coupon.coupon_skに対応し、未使用はNULL。"
+  },
+  {
+    "name": "ordered_at",
+    "type": "TIMESTAMP",
+    "mode": "REQUIRED",
+    "description": "注文日時。初回注文の判定には注文日時、注文IDの順を使う。"
+  },
+  {
+    "name": "order_status",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "注文状態。completedは全量出荷済みの完了注文、cancelledは出荷のないキャンセル注文。"
+  },
+  {
+    "name": "guest_email",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "ゲスト購入のメールアドレス。会員注文はNULL。"
+  },
+  {
+    "name": "shipping_fee_excl_tax",
+    "type": "NUMERIC",
+    "mode": "REQUIRED",
+    "description": "税抜送料（円）。売上に含めない。"
+  },
+  {
+    "name": "coupon_discount_excl_tax",
+    "type": "NUMERIC",
+    "mode": "REQUIRED",
+    "description": "注文単位の税抜クーポン値引き額（円）。未使用は0円。"
+  },
+  {
+    "name": "point_discount_excl_tax",
+    "type": "NUMERIC",
+    "mode": "REQUIRED",
+    "description": "注文単位の税抜ポイント値引き額（円）。未使用は0円。"
+  }
+]

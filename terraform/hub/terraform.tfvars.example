@@ -1,0 +1,11 @@
+# terraform/hub/terraform.tfvars（.gitignore 対象）にコピーして値を指定する。
+# hub_project_id は make tf-plan / tf-apply が環境変数 GOOGLE_CLOUD_PROJECT から -var で渡す。
+# analytics_dataset_id / analytics_table_id も環境変数 AGENT_ANALYTICS_DATASET /
+# AGENT_ANALYTICS_TABLE を設定した場合は make tf-plan / tf-apply が -var で渡す。
+region = "us-central1"
+
+analyst_impersonators = [
+  "user:deployer@example.com",
+]
+
+enable_analytics_log_table_iam = false

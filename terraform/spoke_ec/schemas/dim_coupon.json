@@ -1,0 +1,32 @@
+[
+  {
+    "name": "coupon_sk",
+    "type": "INTEGER",
+    "mode": "REQUIRED",
+    "description": "クーポンを識別する代理キー。"
+  },
+  {
+    "name": "coupon_code",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "クーポンコード。"
+  },
+  {
+    "name": "campaign_name",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "キャンペーン名。"
+  },
+  {
+    "name": "start_date",
+    "type": "DATE",
+    "mode": "REQUIRED",
+    "description": "クーポンの利用開始日（日本時間）。"
+  },
+  {
+    "name": "end_date",
+    "type": "DATE",
+    "mode": "REQUIRED",
+    "description": "クーポンの利用終了日（日本時間）。"
+  }
+]

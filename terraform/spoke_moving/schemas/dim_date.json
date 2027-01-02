@@ -1,0 +1,32 @@
+[
+  {
+    "name": "calendar_date",
+    "type": "DATE",
+    "mode": "REQUIRED",
+    "description": "暦日。日本時間の業務日を表す。"
+  },
+  {
+    "name": "year",
+    "type": "INTEGER",
+    "mode": "REQUIRED",
+    "description": "暦年（西暦）。"
+  },
+  {
+    "name": "month",
+    "type": "INTEGER",
+    "mode": "REQUIRED",
+    "description": "月（1〜12）。"
+  },
+  {
+    "name": "month_start_date",
+    "type": "DATE",
+    "mode": "REQUIRED",
+    "description": "暦日が属する月の初日。"
+  },
+  {
+    "name": "day_of_week",
+    "type": "INTEGER",
+    "mode": "REQUIRED",
+    "description": "曜日番号（月曜1〜日曜7）。"
+  }
+]

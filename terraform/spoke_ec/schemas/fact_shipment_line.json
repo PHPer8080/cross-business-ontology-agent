@@ -1,0 +1,80 @@
+[
+  {
+    "name": "shipment_line_id",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "出荷明細ID。返品明細を集約してから結合する。"
+  },
+  {
+    "name": "shipment_id",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "出荷ID。同じ出荷に属する出荷明細で共通。"
+  },
+  {
+    "name": "order_id",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "注文ID。注文明細番号と組み合わせてfact_order_line.order_idを参照する。"
+  },
+  {
+    "name": "line_no",
+    "type": "INTEGER",
+    "mode": "REQUIRED",
+    "description": "注文明細番号。注文IDと組み合わせてfact_order_line.line_noを参照する。"
+  },
+  {
+    "name": "shipment_date",
+    "type": "DATE",
+    "mode": "REQUIRED",
+    "description": "出荷日。出荷日時の日本時間の日付。サービスは提供日。dim_date.calendar_dateに対応する。"
+  },
+  {
+    "name": "account_sk",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "注文日時点の顧客アカウント。dim_account.account_skに対応し、ゲスト購入はNULL。"
+  },
+  {
+    "name": "product_sk",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "出荷日時点の商品。dim_product.product_skに対応し、サービスはNULL。"
+  },
+  {
+    "name": "shipped_at",
+    "type": "TIMESTAMP",
+    "mode": "REQUIRED",
+    "description": "出荷日時。サービスは提供日時。"
+  },
+  {
+    "name": "item_type",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "注文明細区分。productは商品、serviceはサービス。商品カテゴリ別の売上は商品に限る。"
+  },
+  {
+    "name": "service_code",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "サービスコード。INSTALLは設置、RECYCLEはリサイクル。商品はNULL。"
+  },
+  {
+    "name": "shipped_qty",
+    "type": "INTEGER",
+    "mode": "REQUIRED",
+    "description": "出荷数量。分納時は今回の出荷分のみ。"
+  },
+  {
+    "name": "unit_price_excl_tax",
+    "type": "NUMERIC",
+    "mode": "REQUIRED",
+    "description": "値引き前の税抜単価（円）。注文明細と同額。"
+  },
+  {
+    "name": "allocated_discount_excl_tax",
+    "type": "NUMERIC",
+    "mode": "REQUIRED",
+    "description": "配賦済み値引き額（税抜、円）。注文のクーポン値引き額とポイント値引き額の合計を商品・サービスの値引き前の金額に比例配賦した額。"
+  }
+]

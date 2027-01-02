@@ -1,0 +1,68 @@
+[
+  {
+    "name": "return_line_id",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "返品明細ID。返品と交換の各明細を識別する。"
+  },
+  {
+    "name": "return_id",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "返品受付ID。同じ受付の明細は同じ注文に属する。受付件数は重複を除いて数える。"
+  },
+  {
+    "name": "shipment_line_id",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "出荷明細ID。fact_shipment_line.shipment_line_idに対応する。"
+  },
+  {
+    "name": "order_id",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "注文ID。元の出荷明細のfact_shipment_line.order_idと一致する。"
+  },
+  {
+    "name": "return_date",
+    "type": "DATE",
+    "mode": "REQUIRED",
+    "description": "返品・交換日。返品・交換日時の日本時間の日付。dim_date.calendar_dateに対応する。"
+  },
+  {
+    "name": "account_sk",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "注文日時点の顧客アカウント。dim_account.account_skに対応し、ゲスト購入はNULL。"
+  },
+  {
+    "name": "product_sk",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "元の出荷日時点の商品。dim_product.product_skに対応する。NULLは商品未特定を表し、商品だけを対象とする今回の検査では不合格。"
+  },
+  {
+    "name": "returned_at",
+    "type": "TIMESTAMP",
+    "mode": "REQUIRED",
+    "description": "返品・交換日時。集計基準日時までの返金を反映する。"
+  },
+  {
+    "name": "return_type",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "返品・交換区分。refundは返品、exchangeは交換。返品率には返品のみを含める。"
+  },
+  {
+    "name": "returned_qty",
+    "type": "INTEGER",
+    "mode": "REQUIRED",
+    "description": "返品・交換数量。同じ出荷明細の累計は出荷数量以下。"
+  },
+  {
+    "name": "refund_excl_tax",
+    "type": "NUMERIC",
+    "mode": "REQUIRED",
+    "description": "税抜返金額（円）。交換は0円。"
+  }
+]

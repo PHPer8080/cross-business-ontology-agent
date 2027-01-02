@@ -1,0 +1,56 @@
+[
+  {
+    "name": "account_sk",
+    "type": "INTEGER",
+    "mode": "REQUIRED",
+    "description": "顧客アカウントの版を識別する代理キー。"
+  },
+  {
+    "name": "customer_id",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "顧客アカウントID。統合元も保持する。"
+  },
+  {
+    "name": "registered_at",
+    "type": "TIMESTAMP",
+    "mode": "REQUIRED",
+    "description": "顧客アカウントの登録日時。"
+  },
+  {
+    "name": "account_name",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "顧客アカウントの氏名。"
+  },
+  {
+    "name": "phone",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "顧客アカウントの電話番号。"
+  },
+  {
+    "name": "email",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "顧客アカウントのメールアドレス。"
+  },
+  {
+    "name": "address",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "顧客アカウントの登録住所。"
+  },
+  {
+    "name": "valid_from",
+    "type": "TIMESTAMP",
+    "mode": "REQUIRED",
+    "description": "版の有効開始日時。この時点を含む。"
+  },
+  {
+    "name": "valid_to",
+    "type": "TIMESTAMP",
+    "mode": "NULLABLE",
+    "description": "版の有効終了日時。この時点を含まない。NULLは有効期限なし。"
+  }
+]

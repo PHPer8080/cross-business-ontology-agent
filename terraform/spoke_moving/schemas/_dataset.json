@@ -1,0 +1,61 @@
+{
+  "dataset_id": "kurashi_works_moving",
+  "location": "us-central1",
+  "description": "くらしワークス社の引越し事業の合成データ。見積・成約・作業割当を扱う。業務日は日本時間（Asia/Tokyo）、金額は円。",
+  "tables": {
+    "bridge_household_member": {
+      "description": "世帯ID・世帯員ID・所属開始日時ごとに1行。同時に所属できる世帯は1つ。転出入の判定には所属期間を使う。",
+      "partition_field": null,
+      "clustering": null
+    },
+    "dim_branch": {
+      "description": "支店コードと版ごとに1行。作業実績は担当支店に集計する。",
+      "partition_field": null,
+      "clustering": null
+    },
+    "dim_date": {
+      "description": "日本時間の暦日ごとに1行。各業務日を同じ暦で集計する。",
+      "partition_field": null,
+      "clustering": null
+    },
+    "dim_household": {
+      "description": "世帯IDと版ごとに1行。世帯数は世帯IDで重複を除く。",
+      "partition_field": null,
+      "clustering": null
+    },
+    "dim_member": {
+      "description": "世帯員IDごとに1行。所属世帯はbridge_household_memberの所属期間で判定する。",
+      "partition_field": null,
+      "clustering": null
+    },
+    "dim_plan": {
+      "description": "プランコードごとに1行。最終見積と成約でプランが異なる場合がある。",
+      "partition_field": null,
+      "clustering": null
+    },
+    "dim_worker": {
+      "description": "作業員IDと版ごとに1行。作業員数は作業日の所属区分を確認して作業員IDで数える。",
+      "partition_field": null,
+      "clustering": null
+    },
+    "fact_assignment": {
+      "description": "作業完了した契約と作業員の組ごとに1行。協力会社のみの作業を含む。複数人での作業は契約番号の重複を除いて数える。",
+      "partition_field": "work_date",
+      "clustering": [
+        "service_branch_sk"
+      ]
+    },
+    "fact_contract": {
+      "description": "契約番号ごとに1行。成約後のキャンセルを含む。売上は作業完了分の税込基本料金と税込オプション料金を作業日に計上する。",
+      "partition_field": "work_date",
+      "clustering": [
+        "service_branch_sk"
+      ]
+    },
+    "fact_quote": {
+      "description": "見積番号ごとに最終版を1行保持する。未成約も含め、成約率は最終見積の見積日とプランで集計する。",
+      "partition_field": "quote_date",
+      "clustering": null
+    }
+  }
+}

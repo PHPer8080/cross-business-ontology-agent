@@ -1,0 +1,38 @@
+[
+  {
+    "name": "household_sk",
+    "type": "INTEGER",
+    "mode": "REQUIRED",
+    "description": "世帯の版を識別する代理キー。"
+  },
+  {
+    "name": "household_id",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "世帯ID。再引越しでも同じ値を使う。"
+  },
+  {
+    "name": "registered_date",
+    "type": "DATE",
+    "mode": "REQUIRED",
+    "description": "世帯の登録日。"
+  },
+  {
+    "name": "registered_prefecture",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "登録時の都道府県。引越し先の集計にはfact_contract.destination_prefectureを使う。"
+  },
+  {
+    "name": "valid_from",
+    "type": "TIMESTAMP",
+    "mode": "REQUIRED",
+    "description": "版の有効開始日時。この時点を含む。"
+  },
+  {
+    "name": "valid_to",
+    "type": "TIMESTAMP",
+    "mode": "NULLABLE",
+    "description": "版の有効終了日時。この時点を含まない。NULLは有効期限なし。"
+  }
+]

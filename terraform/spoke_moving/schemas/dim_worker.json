@@ -1,0 +1,44 @@
+[
+  {
+    "name": "worker_sk",
+    "type": "INTEGER",
+    "mode": "REQUIRED",
+    "description": "作業員の版を識別する代理キー。"
+  },
+  {
+    "name": "worker_id",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "作業員ID。版をまたいで作業員を識別する。"
+  },
+  {
+    "name": "worker_name",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "作業員の氏名。"
+  },
+  {
+    "name": "home_branch_code",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "所属支店の支店コード。dim_branch.branch_codeに対応する。"
+  },
+  {
+    "name": "affiliation",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "所属区分。internalは自社、partnerは協力会社。"
+  },
+  {
+    "name": "valid_from",
+    "type": "TIMESTAMP",
+    "mode": "REQUIRED",
+    "description": "版の有効開始日時。この時点を含む。"
+  },
+  {
+    "name": "valid_to",
+    "type": "TIMESTAMP",
+    "mode": "NULLABLE",
+    "description": "版の有効終了日時。この時点を含まない。NULLは有効期限なし。"
+  }
+]

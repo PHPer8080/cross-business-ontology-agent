@@ -7,8 +7,8 @@ from tempfile import TemporaryDirectory
 
 import yaml
 
+from bigquery.common import PROJECT_ENV, dataset_for, table_schemas
 from bigquery.graph.deploy import DEFINITIONS_DIR
-from bigquery.table.deploy import PROJECT_ENV, dataset_ddl, schema
 
 TYPES = {
     "STRING": "string",
@@ -49,7 +49,7 @@ def enrich(ontology, binding, tables):
         table = element["source"]
         for prop in element["properties"]:
             if prop["column"] not in tables[table]:
-                raise ValueError(f"{table} の列が DDL にありません")
+                raise ValueError(f"{table} の列がスキーマ JSON にありません")
     # OWL の object property から取り込めない辺属性と行の識別子を補う。
     for spec in binding["relationships"]:
         table = spec["source"]
@@ -110,9 +110,8 @@ def render(raw, dataset, tables, measures):
 
 
 def compile_graph(target, check):
-    ddl = dataset_ddl(target)
-    dataset = ddl.stem
-    tables = schema(ddl.read_text())
+    dataset = dataset_for(target)
+    tables = table_schemas(target)
     base = DEFINITIONS_DIR / target / dataset
     binding_path = base.with_suffix(".binding.yaml")
     binding = yaml.safe_load(binding_path.read_text())

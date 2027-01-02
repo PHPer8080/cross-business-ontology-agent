@@ -1,7 +1,7 @@
 .PHONY: help web eval check-test-data
 .PHONY: compile-bigquery-graph check-bigquery-graph deploy-bigquery-graph
 .PHONY: deploy-analysis-skill update-analysis-skill deploy-data-agent
-.PHONY: deploy-model-armor deploy-analytics-dataset
+.PHONY: tf-fmt tf-init-local tf-validate tf-test tf-check-projects tf-init tf-plan tf-apply
 
 UV     ?= uv
 PYTHON ?= $(UV) run --locked python
@@ -33,11 +33,6 @@ export MOVING_CONTEXT_SET ?= kurashi-works-moving-spoke
 export MOVING_CONTEXT_SHA256 ?= 5da1ba4dfef8c7f0804191fd4ebefa5a17f3a28e4af9acee2f03b2b15692446c
 export EC_CONTEXT_SET ?= kurashi-works-ec-spoke
 export EC_CONTEXT_SHA256 ?= f93dfcba5dad878457fdc121a4d73ed2a44769b82e75e7f64750ca1227c75810
-
-# アプリのログ記録は AGENT_ANALYTICS_DATASET が設定された場合だけ有効にする。
-PROJECT_ID ?= $(or $(GOOGLE_CLOUD_PROJECT),$(shell gcloud config get-value project 2>/dev/null))
-ANALYTICS_DATASET ?= $(or $(AGENT_ANALYTICS_DATASET),cross_business_ontology_agent_logs)
-ANALYTICS_LOCATION ?= $(or $(AGENT_ANALYTICS_LOCATION),us-central1)
 
 help:  ## コマンド一覧を表示
 	@awk 'BEGIN {FS = ":.*?## "} /^[a-zA-Z_-]+:.*?## / {printf "  \033[36m%-26s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -109,10 +104,106 @@ update-analysis-skill:  ## Skill の版を追加または再利用 (SKILL_DEFINI
 deploy-data-agent:  ## Data Agent を作成・更新 (省略時は business/ のみ、指定は business|operations/<name>)
 	set -f; $(PYTHON) data_agents/deploy.py $$DATA_AGENT_DEFINITIONS
 
-deploy-model-armor:  ## Model Armor テンプレートを作成・更新 (MODEL_ARMOR_DEFINITIONS 省略時は全件)
-	set -f; $(PYTHON) model_armor/deploy.py $$MODEL_ARMOR_DEFINITIONS
+TERRAFORM ?= terraform
+TF_TARGETS ?= hub spoke_moving spoke_ec
+TF_BACKEND_CONFIG ?= ../backend.hcl
 
-deploy-analytics-dataset:  ## 行動ログ用の BigQuery データセットを新規作成 (既存なら維持)
-	@project="$(or $(PROJECT_ID),$(error GOOGLE_CLOUD_PROJECT を設定してください))"; \
-	bq --project_id="$$project" --location="$(ANALYTICS_LOCATION)" mk --dataset --force \
-	  --description="ADK エージェントの行動ログ" "$$project:$(ANALYTICS_DATASET)"
+tf-fmt:  ## Terraform ファイルのフォーマットを検査
+	$(TERRAFORM) fmt -check -recursive terraform
+
+tf-init-local:  ## Terraform を backend なしで初期化 (TF_TARGETS="hub spoke_moving spoke_ec")
+	@set -ef; \
+	if [ -z "$(strip $(TF_TARGETS))" ]; then echo "TF_TARGETS を指定してください" >&2; exit 1; fi; \
+	for t in $(TF_TARGETS); do \
+		case "$$t" in hub|spoke_moving|spoke_ec) ;; *) echo "不正な TF_TARGETS: $$t" >&2; exit 1;; esac; \
+		echo "--- init-local: $$t ---"; \
+		$(TERRAFORM) -chdir=terraform/$$t init -backend=false; \
+	done
+
+tf-validate:  ## Terraform 構成を検査 (TF_TARGETS="hub spoke_moving spoke_ec")
+	@set -ef; \
+	if [ -z "$(strip $(TF_TARGETS))" ]; then echo "TF_TARGETS を指定してください" >&2; exit 1; fi; \
+	for t in $(TF_TARGETS); do \
+		case "$$t" in hub|spoke_moving|spoke_ec) ;; *) echo "不正な TF_TARGETS: $$t" >&2; exit 1;; esac; \
+		echo "--- validate: $$t ---"; \
+		$(TERRAFORM) -chdir=terraform/$$t validate; \
+	done
+
+tf-test:  ## Terraform ユニットテストを実行 (TF_TARGETS="hub spoke_moving spoke_ec")
+	@set -ef; \
+	if [ -z "$(strip $(TF_TARGETS))" ]; then echo "TF_TARGETS を指定してください" >&2; exit 1; fi; \
+	for t in $(TF_TARGETS); do \
+		case "$$t" in hub|spoke_moving|spoke_ec) ;; *) echo "不正な TF_TARGETS: $$t" >&2; exit 1;; esac; \
+		echo "--- test: $$t ---"; \
+		$(TERRAFORM) -chdir=terraform/$$t test; \
+	done
+
+tf-check-projects:  ## 3 プロジェクト ID の重複・形式と backend prefix 一致を検査
+	@set -ef; \
+	if [ -z "$(strip $(TF_TARGETS))" ]; then echo "TF_TARGETS を指定してください" >&2; exit 1; fi; \
+	: "$${GOOGLE_CLOUD_PROJECT:?GOOGLE_CLOUD_PROJECT を設定してください}"; \
+	: "$${MOVING_PROJECT_ID:?MOVING_PROJECT_ID を設定してください}"; \
+	: "$${EC_PROJECT_ID:?EC_PROJECT_ID を設定してください}"; \
+	for v in "$$GOOGLE_CLOUD_PROJECT" "$$MOVING_PROJECT_ID" "$$EC_PROJECT_ID"; do \
+		case "$$v" in \
+			*[!a-z0-9-]*) echo "プロジェクト ID の形式が不正: $$v" >&2; exit 1;; \
+			[a-z]*[a-z0-9]) \
+				len=$${#v}; \
+				if [ "$$len" -lt 6 ] || [ "$$len" -gt 30 ]; then echo "プロジェクト ID の長さが不正: $$v" >&2; exit 1; fi;; \
+			*) echo "プロジェクト ID の形式が不正: $$v" >&2; exit 1;; \
+		esac; \
+	done; \
+	if [ "$$GOOGLE_CLOUD_PROJECT" = "$$MOVING_PROJECT_ID" ] || \
+	   [ "$$GOOGLE_CLOUD_PROJECT" = "$$EC_PROJECT_ID" ] || \
+	   [ "$$MOVING_PROJECT_ID" = "$$EC_PROJECT_ID" ]; then \
+		echo "3 プロジェクト ID が重複しています" >&2; exit 1; \
+	fi; \
+	for t in $(TF_TARGETS); do \
+		case "$$t" in hub|spoke_moving|spoke_ec) ;; *) echo "不正な TF_TARGETS: $$t" >&2; exit 1;; esac; \
+		grep -Eq "^[[:space:]]*prefix[[:space:]]*=[[:space:]]*\"terraform/state/$$t\"$$" "terraform/$$t/terraform.tf" || { \
+			echo "terraform/$$t/terraform.tf の backend prefix が一致しません" >&2; exit 1; \
+		}; \
+	done
+
+tf-init:  ## Terraform backend を初期化 (TF_BACKEND_CONFIG=../backend.hcl)
+	@set -ef; \
+	if [ -z "$(strip $(TF_TARGETS))" ]; then echo "TF_TARGETS を指定してください" >&2; exit 1; fi; \
+	for t in $(TF_TARGETS); do \
+		case "$$t" in hub|spoke_moving|spoke_ec) ;; *) echo "不正な TF_TARGETS: $$t" >&2; exit 1;; esac; \
+		echo "--- init: $$t ---"; \
+		$(TERRAFORM) -chdir=terraform/$$t init -backend-config="$(TF_BACKEND_CONFIG)"; \
+	done
+
+tf-plan: tf-check-projects  ## Terraform plan を実行 (TF_TARGETS, TF_PLAN_ARGS 対応)
+	@set -ef; \
+	for t in $(TF_TARGETS); do \
+		echo "--- plan: $$t ---"; \
+		case "$$t" in \
+			hub) \
+				set -- -var="hub_project_id=$$GOOGLE_CLOUD_PROJECT"; \
+				if [ -n "$$AGENT_ANALYTICS_DATASET" ]; then set -- "$$@" -var="analytics_dataset_id=$$AGENT_ANALYTICS_DATASET"; fi; \
+				if [ -n "$$AGENT_ANALYTICS_TABLE" ]; then set -- "$$@" -var="analytics_table_id=$$AGENT_ANALYTICS_TABLE"; fi;; \
+			spoke_moving) set -- -var="hub_project_id=$$GOOGLE_CLOUD_PROJECT" -var="moving_project_id=$$MOVING_PROJECT_ID";; \
+			spoke_ec) set -- -var="hub_project_id=$$GOOGLE_CLOUD_PROJECT" -var="ec_project_id=$$EC_PROJECT_ID";; \
+		esac; \
+		$(TERRAFORM) -chdir=terraform/$$t plan "$$@" $(TF_PLAN_ARGS); \
+	done
+
+tf-apply: tf-check-projects  ## Terraform apply を実行 (TF_TARGETS, TF_PLAN_FILE, TF_APPLY_ARGS 対応)
+	@set -ef; \
+	for t in $(TF_TARGETS); do \
+		echo "--- apply: $$t ---"; \
+		if [ -n "$(strip $(TF_PLAN_FILE))" ]; then \
+			$(TERRAFORM) -chdir=terraform/$$t apply $(TF_APPLY_ARGS) "$(TF_PLAN_FILE)"; \
+		else \
+			case "$$t" in \
+				hub) \
+					set -- -var="hub_project_id=$$GOOGLE_CLOUD_PROJECT"; \
+					if [ -n "$$AGENT_ANALYTICS_DATASET" ]; then set -- "$$@" -var="analytics_dataset_id=$$AGENT_ANALYTICS_DATASET"; fi; \
+					if [ -n "$$AGENT_ANALYTICS_TABLE" ]; then set -- "$$@" -var="analytics_table_id=$$AGENT_ANALYTICS_TABLE"; fi;; \
+				spoke_moving) set -- -var="hub_project_id=$$GOOGLE_CLOUD_PROJECT" -var="moving_project_id=$$MOVING_PROJECT_ID";; \
+				spoke_ec) set -- -var="hub_project_id=$$GOOGLE_CLOUD_PROJECT" -var="ec_project_id=$$EC_PROJECT_ID";; \
+			esac; \
+			$(TERRAFORM) -chdir=terraform/$$t apply "$$@" $(TF_APPLY_ARGS); \
+		fi; \
+	done

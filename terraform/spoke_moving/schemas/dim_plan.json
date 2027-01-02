@@ -1,0 +1,20 @@
+[
+  {
+    "name": "plan_sk",
+    "type": "INTEGER",
+    "mode": "REQUIRED",
+    "description": "プランを識別する代理キー。"
+  },
+  {
+    "name": "plan_code",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "プランコード。Sは単身、Fは家族。"
+  },
+  {
+    "name": "plan_name",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "プラン名。"
+  }
+]
