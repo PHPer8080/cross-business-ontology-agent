@@ -1,25 +1,18 @@
 resource "google_bigquery_dataset_iam_member" "analyst_metadata_viewer" {
   project    = var.moving_project_id
-  dataset_id = local.dataset_id
+  dataset_id = google_bigquery_dataset.main.dataset_id
   role       = local.iam_roles.bigquery_dataset
   member     = local.analyst_member
-
-  lifecycle {
-    precondition {
-      condition     = length(local.tables) == 10
-      error_message = "Expected exactly 10 tables in bigquery/table/definitions/moving/kurashi_works_moving.sql."
-    }
-  }
 
   depends_on = [module.project_apis]
 }
 
 resource "google_bigquery_table_iam_member" "analyst_data_viewer" {
-  for_each = local.tables
+  for_each = google_bigquery_table.main
 
   project    = var.moving_project_id
-  dataset_id = local.dataset_id
-  table_id   = each.value
+  dataset_id = google_bigquery_dataset.main.dataset_id
+  table_id   = each.key
   role       = local.iam_roles.bigquery_table
   member     = local.analyst_member
 

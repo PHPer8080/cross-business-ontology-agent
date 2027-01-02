@@ -1,7 +1,7 @@
 resource "google_service_account" "analyst" {
   project      = var.hub_project_id
-  account_id   = var.analyst_service_account_id
-  display_name = var.analyst_service_account_id
+  account_id   = local.analyst_service_account_id
+  display_name = local.analyst_service_account_id
   description  = "Phase 0 cross-business analysis runtime"
 
   lifecycle {

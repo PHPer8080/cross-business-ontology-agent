@@ -1,0 +1,56 @@
+[
+  {
+    "name": "order_id",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "注文ID。fact_order.order_idに対応する。"
+  },
+  {
+    "name": "line_no",
+    "type": "INTEGER",
+    "mode": "REQUIRED",
+    "description": "注文明細番号。注文内で一意。"
+  },
+  {
+    "name": "order_date",
+    "type": "DATE",
+    "mode": "REQUIRED",
+    "description": "注文日。fact_order.order_dateと一致し、dim_date.calendar_dateに対応する。"
+  },
+  {
+    "name": "account_sk",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "注文日時点の顧客アカウント。dim_account.account_skに対応し、ゲスト購入はNULL。"
+  },
+  {
+    "name": "product_sk",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "注文日時点の商品。dim_product.product_skに対応し、サービスはNULL。"
+  },
+  {
+    "name": "item_type",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "注文明細区分。productは商品、serviceはサービス。"
+  },
+  {
+    "name": "service_code",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "サービスコード。INSTALLは設置、RECYCLEはリサイクル。商品はNULL。"
+  },
+  {
+    "name": "ordered_qty",
+    "type": "INTEGER",
+    "mode": "REQUIRED",
+    "description": "注文数量。完了注文では分納を含む出荷数量の合計に一致する。"
+  },
+  {
+    "name": "unit_price_excl_tax",
+    "type": "NUMERIC",
+    "mode": "REQUIRED",
+    "description": "値引き前の税抜単価（円）。"
+  }
+]

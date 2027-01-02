@@ -179,7 +179,10 @@ tf-plan: tf-check-projects  ## Terraform plan を実行 (TF_TARGETS, TF_PLAN_ARG
 	for t in $(TF_TARGETS); do \
 		echo "--- plan: $$t ---"; \
 		case "$$t" in \
-			hub) set -- -var="hub_project_id=$$GOOGLE_CLOUD_PROJECT";; \
+			hub) \
+				set -- -var="hub_project_id=$$GOOGLE_CLOUD_PROJECT"; \
+				if [ -n "$$AGENT_ANALYTICS_DATASET" ]; then set -- "$$@" -var="analytics_dataset_id=$$AGENT_ANALYTICS_DATASET"; fi; \
+				if [ -n "$$AGENT_ANALYTICS_TABLE" ]; then set -- "$$@" -var="analytics_table_id=$$AGENT_ANALYTICS_TABLE"; fi;; \
 			spoke_moving) set -- -var="hub_project_id=$$GOOGLE_CLOUD_PROJECT" -var="moving_project_id=$$MOVING_PROJECT_ID";; \
 			spoke_ec) set -- -var="hub_project_id=$$GOOGLE_CLOUD_PROJECT" -var="ec_project_id=$$EC_PROJECT_ID";; \
 		esac; \
@@ -194,7 +197,10 @@ tf-apply: tf-check-projects  ## Terraform apply を実行 (TF_TARGETS, TF_PLAN_F
 			$(TERRAFORM) -chdir=terraform/$$t apply $(TF_APPLY_ARGS) "$(TF_PLAN_FILE)"; \
 		else \
 			case "$$t" in \
-				hub) set -- -var="hub_project_id=$$GOOGLE_CLOUD_PROJECT";; \
+				hub) \
+					set -- -var="hub_project_id=$$GOOGLE_CLOUD_PROJECT"; \
+					if [ -n "$$AGENT_ANALYTICS_DATASET" ]; then set -- "$$@" -var="analytics_dataset_id=$$AGENT_ANALYTICS_DATASET"; fi; \
+					if [ -n "$$AGENT_ANALYTICS_TABLE" ]; then set -- "$$@" -var="analytics_table_id=$$AGENT_ANALYTICS_TABLE"; fi;; \
 				spoke_moving) set -- -var="hub_project_id=$$GOOGLE_CLOUD_PROJECT" -var="moving_project_id=$$MOVING_PROJECT_ID";; \
 				spoke_ec) set -- -var="hub_project_id=$$GOOGLE_CLOUD_PROJECT" -var="ec_project_id=$$EC_PROJECT_ID";; \
 			esac; \

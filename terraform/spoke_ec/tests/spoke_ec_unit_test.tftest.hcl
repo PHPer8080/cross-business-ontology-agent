@@ -15,6 +15,73 @@ run "ec_defaults" {
   }
 
   assert {
+    condition     = google_bigquery_dataset.main.dataset_id == "kurashi_works_ec"
+    error_message = "EC dataset ID must be kurashi_works_ec."
+  }
+
+  assert {
+    condition     = google_bigquery_dataset.main.location == "us-central1"
+    error_message = "EC dataset location must be us-central1."
+  }
+
+  assert {
+    condition     = google_bigquery_dataset.main.delete_contents_on_destroy == false
+    error_message = "EC dataset must not delete contents on destroy."
+  }
+
+  assert {
+    condition     = google_bigquery_dataset.main.default_table_expiration_ms == null
+    error_message = "EC dataset must not set default_table_expiration_ms."
+  }
+
+  assert {
+    condition     = google_bigquery_dataset.main.default_partition_expiration_ms == null
+    error_message = "EC dataset must not set default_partition_expiration_ms."
+  }
+
+  assert {
+    condition     = length(google_bigquery_table.main) == 9
+    error_message = "Expected 9 BigQuery tables for EC spoke."
+  }
+
+  assert {
+    condition = alltrue([
+      for tbl in values(google_bigquery_table.main) :
+      tbl.deletion_protection == true
+    ])
+    error_message = "All EC BigQuery tables must enable deletion_protection."
+  }
+
+  assert {
+    condition = {
+      for id, tbl in google_bigquery_table.main :
+      id => {
+        type  = tbl.time_partitioning[0].type
+        field = tbl.time_partitioning[0].field
+      }
+      if length(tbl.time_partitioning) > 0
+      } == {
+      fact_order         = { type = "MONTH", field = "order_date" }
+      fact_order_line    = { type = "MONTH", field = "order_date" }
+      fact_shipment_line = { type = "MONTH", field = "shipment_date" }
+    }
+    error_message = "EC BigQuery MONTH partitioning mismatch."
+  }
+
+  assert {
+    condition = {
+      for id, tbl in google_bigquery_table.main :
+      id => tbl.clustering
+      if tbl.clustering != null
+      } == {
+      fact_order         = tolist(["account_sk"])
+      fact_order_line    = tolist(["order_id"])
+      fact_shipment_line = tolist(["product_sk", "order_id"])
+    }
+    error_message = "EC BigQuery clustering mismatch."
+  }
+
+  assert {
     condition     = google_bigquery_dataset_iam_member.analyst_metadata_viewer.role == "roles/bigquery.metadataViewer"
     error_message = "Dataset role must be roles/bigquery.metadataViewer."
   }
@@ -86,5 +153,17 @@ run "ec_invalid_project_id" {
 
   expect_failures = [
     var.ec_project_id,
+  ]
+}
+
+run "ec_invalid_region" {
+  command = plan
+
+  variables {
+    region = "us-east1"
+  }
+
+  expect_failures = [
+    var.region,
   ]
 }

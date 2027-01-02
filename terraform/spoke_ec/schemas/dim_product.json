@@ -1,0 +1,44 @@
+[
+  {
+    "name": "product_sk",
+    "type": "INTEGER",
+    "mode": "REQUIRED",
+    "description": "商品の版を識別する代理キー。"
+  },
+  {
+    "name": "product_id",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "商品ID。版をまたいで商品を識別する。"
+  },
+  {
+    "name": "product_name",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "商品名。"
+  },
+  {
+    "name": "category",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "商品カテゴリ。"
+  },
+  {
+    "name": "brand",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "ブランド名。"
+  },
+  {
+    "name": "valid_from",
+    "type": "TIMESTAMP",
+    "mode": "REQUIRED",
+    "description": "版の有効開始日時。この時点を含む。"
+  },
+  {
+    "name": "valid_to",
+    "type": "TIMESTAMP",
+    "mode": "NULLABLE",
+    "description": "版の有効終了日時。この時点を含まない。NULLは有効期限なし。"
+  }
+]

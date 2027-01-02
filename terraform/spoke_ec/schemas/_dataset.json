@@ -1,0 +1,59 @@
+{
+  "dataset_id": "kurashi_works_ec",
+  "location": "us-central1",
+  "description": "くらしワークス社の家電EC事業の合成データ。注文・注文明細・出荷明細・返品明細を扱う。業務日は日本時間（Asia/Tokyo）、金額は税抜の円。",
+  "tables": {
+    "bridge_account_merge": {
+      "description": "統合元の顧客アカウントIDごとに1行。集計基準日時までの統合を最後まで辿る。過去の注文は統合元に残る。",
+      "partition_field": null,
+      "clustering": null
+    },
+    "dim_account": {
+      "description": "顧客アカウントIDと版ごとに1行。顧客数はbridge_account_mergeで統合先を最後まで辿って集計する。",
+      "partition_field": null,
+      "clustering": null
+    },
+    "dim_coupon": {
+      "description": "クーポンコードごとに1行。クーポン値引き額は注文単位で保持する。",
+      "partition_field": null,
+      "clustering": null
+    },
+    "dim_date": {
+      "description": "日本時間の暦日ごとに1行。各業務日を同じ暦で集計する。",
+      "partition_field": null,
+      "clustering": null
+    },
+    "dim_product": {
+      "description": "商品IDと版ごとに1行。商品カテゴリ別の売上は出荷時点の版で集計する。",
+      "partition_field": null,
+      "clustering": null
+    },
+    "fact_order": {
+      "description": "注文IDごとに1行。ゲスト購入とキャンセルを含む。購入の判定には注文日を使い、送料と値引きは注文ごとに1回だけ集計する。",
+      "partition_field": "order_date",
+      "clustering": [
+        "account_sk"
+      ]
+    },
+    "fact_order_line": {
+      "description": "注文IDと注文明細番号の組ごとに1行。キャンセルを含む。注文数量の検算に使い、売上は出荷明細で集計する。",
+      "partition_field": "order_date",
+      "clustering": [
+        "order_id"
+      ]
+    },
+    "fact_return": {
+      "description": "返品明細IDごとに1行。商品が対象。1回の受付に複数明細があり、1出荷明細に複数回の返品があり得る。返金額は元の出荷月から控除する。",
+      "partition_field": null,
+      "clustering": null
+    },
+    "fact_shipment_line": {
+      "description": "出荷明細IDごとに1行。注文ID・注文明細番号・出荷IDの組は一意。出荷月の税抜売上は出荷数量×税抜単価から配賦済み値引き額と返金額を控除する。",
+      "partition_field": "shipment_date",
+      "clustering": [
+        "product_sk",
+        "order_id"
+      ]
+    }
+  }
+}

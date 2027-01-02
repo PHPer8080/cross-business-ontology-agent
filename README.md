@@ -57,6 +57,7 @@ Terraform（`terraform/{hub,spoke_moving,spoke_ec}/`）で以下を管理しま�
   - 行動ログ Dataset（＋任意で `agent_events` 表 IAM）
 - **`spoke_moving` / `spoke_ec`**
   - API 3 件
+  - BigQuery Dataset・テーブル（引越し 10 表・家電 EC 9 表）
   - BigQuery Dataset / 全表 IAM
   - Dataplex 用語集・Context Set Entry Group IAM
 
@@ -117,7 +118,9 @@ Terraform（`terraform/{hub,spoke_moving,spoke_ec}/`）で以下を管理しま�
    ```
 
 4. 新規構築の初回のみ、外部スクリプト配備より先に基盤リソースを適用します
-   （`import` 不要。`-target` は追加のみ）。
+   （`import` 不要。`-target` は追加のみ）。既定以外の
+   `AGENT_ANALYTICS_DATASET` を使う場合は、hub 側に
+   `-var="analytics_dataset_id=${AGENT_ANALYTICS_DATASET}"` も付けます。
 
    ```bash
    terraform -chdir=terraform/hub apply \
@@ -132,19 +135,21 @@ Terraform（`terraform/{hub,spoke_moving,spoke_ec}/`）で以下を管理しま�
    terraform -chdir=terraform/spoke_moving apply \
      -var="hub_project_id=${GOOGLE_CLOUD_PROJECT}" \
      -var="moving_project_id=${MOVING_PROJECT_ID}" \
-     -target=module.project_apis
+     -target=module.project_apis \
+     -target=google_bigquery_dataset.main \
+     -target=google_bigquery_table.main
    terraform -chdir=terraform/spoke_ec apply \
      -var="hub_project_id=${GOOGLE_CLOUD_PROJECT}" \
      -var="ec_project_id=${EC_PROJECT_ID}" \
-     -target=module.project_apis
+     -target=module.project_apis \
+     -target=google_bigquery_dataset.main \
+     -target=google_bigquery_table.main
    ```
 
-### 2. BigQuery テーブル作成・合成データ投入
+### 2. 合成データ投入
 
-```bash
-uv run --locked python -m bigquery.table.deploy --target moving
-uv run --locked python -m bigquery.table.deploy --target ec
-```
+Dataset とテーブル（19 表）は手順 1 の Terraform で作成済みです。
+以下で空テーブルを確認しながら合成データを投入します。
 
 <!-- markdownlint-disable MD033 -->
 <details>
@@ -155,7 +160,7 @@ uv run --locked python -m bigquery.table.deploy --target ec
 uv run --locked python - <<'PY'
 import json
 from google.cloud import bigquery
-from bigquery.table.deploy import project_for
+from bigquery.common import project_for
 from bigquery.test_data import Generation, generate_all
 
 data = generate_all(Generation())
@@ -255,6 +260,10 @@ make tf-plan
 make tf-apply
 ```
 
+アプリ側の環境変数 `AGENT_ANALYTICS_DATASET` / `AGENT_ANALYTICS_TABLE` を
+既定値から変更する場合は、同じシェルに設定して `make tf-plan` / `make tf-apply`
+を実行すると `-var` 経由で `hub` の対象データセット・テーブル名に反映されます。
+
 <!-- markdownlint-disable MD013 -->
 | 場所 | 対象リソース | ロール（`roles/` 以下） | 管理 |
 |---|---|---|---|
@@ -269,17 +278,21 @@ make tf-apply
 | スポーク | 引越し 10 表 / 家電 EC 9 表 | `bigquery.dataViewer` | Terraform |
 <!-- markdownlint-enable MD013 -->
 
-行動ログ表 `agent_events` は ADK の初回実行時に作成されます。ログ記録を有効化する場合は、
-テーブル作成後に `terraform/hub/terraform.tfvars` で
-`enable_analytics_log_table_iam = true` に変更し、
-`make tf-plan TF_TARGETS=hub` / `make tf-apply TF_TARGETS=hub` を実行してください。
+<!-- markdownlint-disable MD013 -->
+行動ログ表 `agent_events` について、分析用 SA にはデータセット単位のテーブル作成権限を付与していないため、ADK 初回実行での自動作成はできません。
+ログ記録を有効化する場合は、次のいずれかでテーブルを作成した後に `terraform/hub/terraform.tfvars` で `enable_analytics_log_table_iam = true` に変更し、`make tf-plan TF_TARGETS=hub` / `make tf-apply TF_TARGETS=hub` を実行してください。
+
+1. 配備者権限で対象データセットに `agent_events` テーブルを事前作成する。
+2. データセットへ一時的に `roles/bigquery.dataEditor` を付与して ADK を初回実行し、テーブル作成後にデータセット権限を削除してから表 IAM を有効化する。
+<!-- markdownlint-enable MD013 -->
 
 対象外の Data Agent やハブの会員表・Terraform State バケットにアクセスできないことを確認します。
 
 ### 7. ローカル評価（`make eval`）
 
-SA 偽装権限（`roles/iam.serviceAccountTokenCreator`）は手順 1 の `terraform/hub/terraform.tfvars`
-（`analyst_impersonators`）で付与済みです。手順 1 の 3 ID を設定したシェルで実行します。
+SA 偽装権限（`roles/iam.serviceAccountTokenCreator`）は手順 1 の
+`terraform/hub/terraform.tfvars`（`analyst_impersonators`）で付与済みです。
+手順 1 の 3 ID を設定したシェルで実行します。
 
 ```bash
 gcloud auth application-default login

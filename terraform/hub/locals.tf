@@ -34,5 +34,7 @@ locals {
     analyst_impersonator          = "roles/iam.serviceAccountTokenCreator"
   }
 
-  analyst_member = "serviceAccount:${google_service_account.analyst.email}"
+  # Makefile の ANALYST_SERVICE_ACCOUNT_ID と一致させる。
+  analyst_service_account_id = "kurashi-works-analyst"
+  analyst_member             = "serviceAccount:${google_service_account.analyst.email}"
 }

@@ -1,0 +1,146 @@
+[
+  {
+    "name": "contract_id",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "契約番号。作業件数は作業完了の契約番号で数える。"
+  },
+  {
+    "name": "quote_id",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "見積番号。fact_quote.quote_idに対応し、1見積につき最大1契約。"
+  },
+  {
+    "name": "contract_date",
+    "type": "DATE",
+    "mode": "REQUIRED",
+    "description": "成約日。成約日時の日本時間の日付。dim_date.calendar_dateに対応する。"
+  },
+  {
+    "name": "work_date",
+    "type": "DATE",
+    "mode": "REQUIRED",
+    "description": "作業日。作業完了時は実績日、それ以外は最終予定日。dim_date.calendar_dateに対応する。"
+  },
+  {
+    "name": "contract_household_sk",
+    "type": "INTEGER",
+    "mode": "REQUIRED",
+    "description": "成約日時点の世帯。dim_household.household_skに対応する。"
+  },
+  {
+    "name": "work_household_sk",
+    "type": "INTEGER",
+    "mode": "REQUIRED",
+    "description": "作業日時点の世帯。dim_household.household_skに対応する。"
+  },
+  {
+    "name": "user_member_sk",
+    "type": "INTEGER",
+    "mode": "REQUIRED",
+    "description": "利用者の世帯員。個人契約では契約者、法人契約では転勤する社員。dim_member.member_skに対応する。"
+  },
+  {
+    "name": "plan_sk",
+    "type": "INTEGER",
+    "mode": "REQUIRED",
+    "description": "成約プラン。dim_plan.plan_skに対応する。"
+  },
+  {
+    "name": "service_branch_sk",
+    "type": "INTEGER",
+    "mode": "REQUIRED",
+    "description": "作業日時点の担当支店。dim_branch.branch_skに対応する。"
+  },
+  {
+    "name": "contracted_at",
+    "type": "TIMESTAMP",
+    "mode": "REQUIRED",
+    "description": "成約日時。成約の前後関係を時刻まで判定する。"
+  },
+  {
+    "name": "contract_type",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "契約区分。individualは個人契約、corporateは法人契約。"
+  },
+  {
+    "name": "contract_status",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "契約状態。contractedは成約済みで作業未完了、completedは作業完了、cancelledはキャンセル。"
+  },
+  {
+    "name": "corporation_name",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "法人名。法人契約で必須、個人契約はNULL。"
+  },
+  {
+    "name": "contractor_name",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "契約者名。"
+  },
+  {
+    "name": "contractor_phone",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "契約者の電話番号。"
+  },
+  {
+    "name": "original_work_date",
+    "type": "DATE",
+    "mode": "REQUIRED",
+    "description": "当初の作業予定日。延期前の日付を保持する。dim_date.calendar_dateに対応する。"
+  },
+  {
+    "name": "cancelled_date",
+    "type": "DATE",
+    "mode": "NULLABLE",
+    "description": "キャンセル日。dim_date.calendar_dateに対応し、キャンセル以外はNULL。"
+  },
+  {
+    "name": "origin_address",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "引越し元住所。"
+  },
+  {
+    "name": "destination_address",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "引越し先住所。"
+  },
+  {
+    "name": "destination_prefecture",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "引越し先の都道府県。"
+  },
+  {
+    "name": "base_fee_incl_tax",
+    "type": "NUMERIC",
+    "mode": "REQUIRED",
+    "description": "税込基本料金（円）。オプション料金を含まない。"
+  },
+  {
+    "name": "option_fee_incl_tax",
+    "type": "NUMERIC",
+    "mode": "REQUIRED",
+    "description": "税込オプション料金（円）。付帯なし、または無償付帯のみの場合は0円。"
+  },
+  {
+    "name": "tax_amount",
+    "type": "NUMERIC",
+    "mode": "REQUIRED",
+    "description": "税込基本料金と税込オプション料金に含まれる消費税額の合計（円）。"
+  },
+  {
+    "name": "has_option",
+    "type": "BOOLEAN",
+    "mode": "REQUIRED",
+    "description": "オプション付帯の有無。無償付帯もTRUE。"
+  }
+]

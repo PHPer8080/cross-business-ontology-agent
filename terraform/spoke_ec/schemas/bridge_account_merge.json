@@ -1,0 +1,20 @@
+[
+  {
+    "name": "merged_from_id",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "統合元の顧客アカウントID。dim_account.customer_idに対応する。"
+  },
+  {
+    "name": "merged_to_id",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "統合先の顧客アカウントID。dim_account.customer_idに対応する。"
+  },
+  {
+    "name": "merged_at",
+    "type": "TIMESTAMP",
+    "mode": "REQUIRED",
+    "description": "顧客アカウントの統合日時。"
+  }
+]

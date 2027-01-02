@@ -9,7 +9,7 @@ from pathlib import Path
 
 import requests
 
-from bigquery.table.deploy import project_for
+from bigquery.common import project_for
 
 DEFINITIONS_DIR = Path(__file__).parent / "definitions"
 LOCATION = "us-central1"

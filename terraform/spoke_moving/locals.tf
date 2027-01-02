@@ -5,8 +5,9 @@ locals {
     "serviceusage.googleapis.com",
   ])
 
-  analyst_member             = "serviceAccount:${var.analyst_service_account_id}@${var.hub_project_id}.iam.gserviceaccount.com"
-  dataset_id                 = "kurashi_works_moving"
+  # Makefile の ANALYST_SERVICE_ACCOUNT_ID と一致させる。
+  analyst_service_account_id = "kurashi-works-analyst"
+  analyst_member             = "serviceAccount:${local.analyst_service_account_id}@${var.hub_project_id}.iam.gserviceaccount.com"
   glossary_id                = "kurashi-works-moving"
   context_set_entry_group_id = "kurashi-works-moving-spoke"
 
@@ -17,9 +18,13 @@ locals {
     dataplex_entry_group = "roles/dataplex.contentUser"
   }
 
-  ddl_path = "${path.root}/../../bigquery/table/definitions/moving/kurashi_works_moving.sql"
-  tables = toset([
-    for match in regexall("(?m)^CREATE TABLE `[^`]+\\.(\\w+)`", file(local.ddl_path)) :
-    match[0]
+  schema_dir          = "${path.module}/schemas"
+  dataset_meta        = jsondecode(file("${local.schema_dir}/_dataset.json"))
+  dataset_id          = local.dataset_meta.dataset_id
+  dataset_description = local.dataset_meta.description
+  tables              = local.dataset_meta.tables
+  schema_files = toset([
+    for f in fileset(local.schema_dir, "*.json") :
+    trimsuffix(f, ".json") if f != "_dataset.json"
   ])
 }

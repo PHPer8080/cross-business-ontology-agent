@@ -1,0 +1,32 @@
+[
+  {
+    "name": "household_id",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "世帯ID。dim_household.household_idに対応する。"
+  },
+  {
+    "name": "household_member_id",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "世帯員ID。dim_member.household_member_idに対応する。"
+  },
+  {
+    "name": "valid_from",
+    "type": "TIMESTAMP",
+    "mode": "REQUIRED",
+    "description": "所属開始日時。この時点を含む。"
+  },
+  {
+    "name": "valid_to",
+    "type": "TIMESTAMP",
+    "mode": "NULLABLE",
+    "description": "所属終了日時。この時点を含まない。NULLは所属継続中。"
+  },
+  {
+    "name": "relationship_code",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "続柄コード。01は代表者、02は配偶者、03は子、09はその他。"
+  }
+]

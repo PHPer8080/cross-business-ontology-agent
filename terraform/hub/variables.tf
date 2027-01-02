@@ -23,17 +23,6 @@ variable "analyst_impersonators" {
   }
 }
 
-variable "analyst_service_account_id" {
-  description = "Account ID of the analyst service account in the hub project"
-  type        = string
-  default     = "kurashi-works-analyst"
-
-  validation {
-    condition     = can(regex("^[a-z][a-z0-9-]{4,28}[a-z0-9]$", var.analyst_service_account_id))
-    error_message = "analyst_service_account_id must be 6-30 chars, start with a lowercase letter, and use lowercase letters, digits, or hyphens."
-  }
-}
-
 variable "analytics_dataset_id" {
   description = "BigQuery dataset ID for ADK agent analytics logs"
   type        = string

@@ -1,0 +1,38 @@
+[
+  {
+    "name": "quote_id",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "見積番号。再見積でも同じ値を使う。"
+  },
+  {
+    "name": "quote_date",
+    "type": "DATE",
+    "mode": "REQUIRED",
+    "description": "最終見積の見積日。dim_date.calendar_dateに対応する。"
+  },
+  {
+    "name": "household_sk",
+    "type": "INTEGER",
+    "mode": "REQUIRED",
+    "description": "見積日時点の世帯。dim_household.household_skに対応する。"
+  },
+  {
+    "name": "plan_sk",
+    "type": "INTEGER",
+    "mode": "REQUIRED",
+    "description": "最終見積のプラン。dim_plan.plan_skに対応する。"
+  },
+  {
+    "name": "revision_no",
+    "type": "INTEGER",
+    "mode": "REQUIRED",
+    "description": "最終見積の版番号。"
+  },
+  {
+    "name": "quote_amount_incl_tax",
+    "type": "NUMERIC",
+    "mode": "REQUIRED",
+    "description": "最終見積の税込見積金額（円）。"
+  }
+]

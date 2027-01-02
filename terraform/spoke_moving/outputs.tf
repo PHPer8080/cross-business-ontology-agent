@@ -5,7 +5,7 @@ output "context_set_entry_group_id" {
 
 output "dataset_id" {
   description = "BigQuery dataset ID for the moving spoke"
-  value       = google_bigquery_dataset_iam_member.analyst_metadata_viewer.dataset_id
+  value       = google_bigquery_dataset.main.dataset_id
 }
 
 output "glossary_id" {

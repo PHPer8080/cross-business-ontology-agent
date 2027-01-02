@@ -15,6 +15,72 @@ run "moving_defaults" {
   }
 
   assert {
+    condition     = google_bigquery_dataset.main.dataset_id == "kurashi_works_moving"
+    error_message = "Moving dataset ID must be kurashi_works_moving."
+  }
+
+  assert {
+    condition     = google_bigquery_dataset.main.location == "us-central1"
+    error_message = "Moving dataset location must be us-central1."
+  }
+
+  assert {
+    condition     = google_bigquery_dataset.main.delete_contents_on_destroy == false
+    error_message = "Moving dataset must not delete contents on destroy."
+  }
+
+  assert {
+    condition     = google_bigquery_dataset.main.default_table_expiration_ms == null
+    error_message = "Moving dataset must not set default_table_expiration_ms."
+  }
+
+  assert {
+    condition     = google_bigquery_dataset.main.default_partition_expiration_ms == null
+    error_message = "Moving dataset must not set default_partition_expiration_ms."
+  }
+
+  assert {
+    condition     = length(google_bigquery_table.main) == 10
+    error_message = "Expected 10 BigQuery tables for moving spoke."
+  }
+
+  assert {
+    condition = alltrue([
+      for tbl in values(google_bigquery_table.main) :
+      tbl.deletion_protection == true
+    ])
+    error_message = "All moving BigQuery tables must enable deletion_protection."
+  }
+
+  assert {
+    condition = {
+      for id, tbl in google_bigquery_table.main :
+      id => {
+        type  = tbl.time_partitioning[0].type
+        field = tbl.time_partitioning[0].field
+      }
+      if length(tbl.time_partitioning) > 0
+      } == {
+      fact_assignment = { type = "MONTH", field = "work_date" }
+      fact_contract   = { type = "MONTH", field = "work_date" }
+      fact_quote      = { type = "MONTH", field = "quote_date" }
+    }
+    error_message = "Moving BigQuery MONTH partitioning mismatch."
+  }
+
+  assert {
+    condition = {
+      for id, tbl in google_bigquery_table.main :
+      id => tbl.clustering
+      if tbl.clustering != null
+      } == {
+      fact_assignment = tolist(["service_branch_sk"])
+      fact_contract   = tolist(["service_branch_sk"])
+    }
+    error_message = "Moving BigQuery clustering mismatch."
+  }
+
+  assert {
     condition     = google_bigquery_dataset_iam_member.analyst_metadata_viewer.role == "roles/bigquery.metadataViewer"
     error_message = "Dataset role must be roles/bigquery.metadataViewer."
   }
@@ -87,5 +153,17 @@ run "moving_invalid_project_id" {
 
   expect_failures = [
     var.moving_project_id,
+  ]
+}
+
+run "moving_invalid_region" {
+  command = plan
+
+  variables {
+    region = "us-east1"
+  }
+
+  expect_failures = [
+    var.region,
   ]
 }
